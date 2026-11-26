@@ -1,5 +1,27 @@
 # Persistenz-Log
 
+## 2026-11-26 — Windows-Spike abgeschlossen (#1)
+
+* **Erledigt**: der letzte offene Punkt von #1 ist belegt — der Linux-Build des
+  Wegwerf-Crates kompiliert auf **think** (cargo 1.100.0). Voraussetzung war die
+  Zerlegung: Windows-Teile in ein Modul hinter `#[cfg(windows)]`, die
+  `windows`-Abhängigkeit unter `[target.'cfg(windows)'.dependencies]`. Das
+  Linux-Binary läuft als No-Op (Exit 0); `cargo build` und
+  `cargo clippy --all-targets` sind grün (nur die erwartete Warnung
+  „unused dependency `cpal`" — auf Linux liegt der Audio-Code im gegateten
+  Modul). Befund in [PITFALLS.md](PITFALLS.md), Abschnitt „Windows".
+* **Entscheidung**: die VM-Gegenprobe auf think **entfällt** — die Messungen
+  liefen auf echtem Windows 11 mit echter Hardware (Realtek-Audio,
+  USB-Headset-Wechsel, Word 365 Build 20625); das ist die strengere Probe.
+  Die Schale (#16) nimmt die `cfg`-Trennung von Anfang an vor.
+* **Abnahme**: alle Bausteine von #1 sind belegt (Zwischenablage samt
+  Win+V-Ausschluss, Hotkeys ohne Hook, Tray, Textinjektion, Audio 30 s,
+  Gerätewechsel negativ-aber-sauber, Word „Merge Formatting"); Issue #1
+  geschlossen. Sichtprüfungen (Tray-Symbol, Einfügen mit Blick auf den
+  Bildschirm) bleiben Sache der Schalen (#12/#14, #16) mit entsperrter Sitzung.
+* **Update**: [HANDOFF.md](HANDOFF.md) (Schritt 4c → erledigt),
+  [STATE.md](STATE.md), [PITFALLS.md](PITFALLS.md).
+
 ## 2026-11-21 — Konverter: constrained Markdown → Fragment und Reintext (#10)
 
 * **Creation**: `crates/core/src/delivery.rs` mit `deliver(markdown) ->

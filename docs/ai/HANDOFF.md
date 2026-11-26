@@ -3,7 +3,7 @@ type: Handoff
 title: Übergabe
 description: Was die nächste Sitzung zuerst tut, in welcher Reihenfolge, und was schon bekannt ist.
 tags: [wissensbasis, handoff]
-generated: { by: opencode/general, at: 2026-11-21T08:40:06Z }
+generated: { by: opencode/general, at: 2026-11-26T07:29:11Z }
 status: stable
 ---
 
@@ -147,7 +147,7 @@ Drei Dinge, die #8 und #16 wissen müssen:
 |---|---|---|
 | 1 | **#12 Linux-Spike** | Schale mit den wenigsten Fähigkeiten: GlobalShortcuts-Portal mit App-ID und `.desktop`, Tray vom Host, `insert_keystroke` unter Wayland **nein**; AppImage ohne Installation |
 | 2 | **#13 macOS-Spike** | `RegisterEventHotKey`, `frontmostApplication`, TCC-Freigabe fürs Einfügen, `ConcealedType` im Pasteboard, Gatekeeper/Notarisierung |
-| 3 | **#1 Windows-Spike** | `CF_HTML`-Umschlag und die drei Ausschlussmarker, Tray mit Overlay-Pille, `insert_after_dictation` in allen drei Modi — **ohne** Hook |
+| 3 | **#1 Windows-Spike** — ✅ erledigt (2026-11-26) | `CF_HTML`-Umschlag und die drei Ausschlussmarker, Tray mit Overlay-Pille, `insert_after_dictation` in allen drei Modi — **ohne** Hook |
 
 Windows 11 läuft in einer VM auf **think** (steht, noch ohne Gast). Geprüfte Lage:
 i5-6500T (4 Kerne, `vmx`), `/dev/kvm` aktiv (Nutzer in `kvm`/`libvirt`, kein sudo
@@ -212,10 +212,10 @@ Wegwerfcode unter `/tmp/dw-linux-spike/`:
 Noch offen: Frage 2 über einen Neustart (Wayland), Frage 3 in echten Apps,
 Frage 5/7 auf GNOME und die Sichtprüfung des Tray-Symbols auf elite.
 
-## 🟡 In Arbeit — #1 Windows-Spike (2026-11-21, auf dem Windows-Laptop)
+## ✅ Erledigt — Schritt 4c: #1 Windows-Spike (gemessen 2026-11-21, abgeschlossen 2026-11-26)
 
-Wegwerf-Crate (`windows` 0.62.2, Rust 1.100.0), Word 365 Build 20625; alles außer
-Audio ist gemessen:
+Wegwerf-Crate (`windows` 0.62.2, Rust 1.100.0), Word 365 Build 20625; alle
+Bausteine sind auf echtem Windows gemessen:
 
 | Baustein | Stand |
 |---|---|
@@ -226,16 +226,19 @@ Audio ist gemessen:
 | Textinjektion | **grün** — `SendInput` + `KEYEVENTF_UNICODE`, Emoji als Surrogatpaar, zeichengleich |
 | Audio 30 s | **grün** — 48 kHz stereo → 16 kHz mono s16le, −0,035 % Frames, größte Lücke 15 ms |
 | Gerätewechsel | **gemessen, negativ** — Anstecken invalidiert den Stream (`must be rebuilt`), Frames brechen nach 3,4 s ab; die Schale muss neu aufbauen |
+| Word „Merge Formatting“ | **belegt** — `h1`–`h6` bleiben echte Formatvorlagen, Liste bleibt echte Aufzählung, fett/kursiv zeichengenau (siehe oben) |
+| Linux-Build des Crates | **belegt** (think, cargo 1.100.0, 2026-11-26) — kompiliert erst nach Zerlegung: Windows-Teile hinter `#[cfg(windows)]`, die `windows`-Abhängigkeit unter `[target.'cfg(windows)'.dependencies]`; Linux-Binary läuft als No-Op, `cargo build` und `cargo clippy --all-targets` grün. Befund in `PITFALLS.md`, Abschnitt „Windows“. |
+| VM-Gegenprobe auf think | **entfällt** — die Messungen liefen auf echtem Windows 11 mit echter Hardware (Realtek-Audio, USB-Headset-Wechsel, Word 365); das ist die strengere Probe. |
 
-Offen bleibt nur der Linux-Build des Crates (Windows-Abhängigkeiten) und die
-Gegenprobe in der VM auf think.
+Offen war nur der Linux-Build des Crates (Windows-Abhängigkeiten) — er ist seit
+2026-11-26 belegt. Der Spike-Code liegt unter `%TEMP%\opencode\dw-win-spike`
+(Windows-Seite) und `/tmp/dw-win-spike` (think, Linux-Seite) und ist **nicht**
+im Repo.
 
 Zwei Befunde betreffen die Architektur: die **Zwischenablage ist
 sitzungsgetrennt** (Session 0 kann nicht in die Nutzersitzung schreiben), und
 **ohne entsperrten Desktop injiziert `SendInput` nichts** (Winlogon hält dann den
 Eingabe-Desktop). Beides samt Messwerten in `PITFALLS.md`, Abschnitt „Windows".
-Der Spike-Code liegt unter `%TEMP%\opencode\dw-win-spike` und ist **nicht** im
-Repo.
 
 ## Schritt 5 — hardwarefrei: Domäne, DSP und Konverter stehen (#4, #5, #10)
 

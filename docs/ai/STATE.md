@@ -3,7 +3,7 @@ type: State
 title: Zustand
 description: Was existiert, was noch nicht, und wie man es prüft.
 tags: [zustand]
-generated: { by: opencode/general, at: 2026-11-21T08:40:06Z }
+generated: { by: opencode/general, at: 2026-11-26T07:29:11Z }
 status: stable
 ---
 
@@ -33,7 +33,7 @@ status: stable
 | `docs/ai/STATE.md` | diese Datei |
 | `AGENTS.md` | Stack, Schichtungsregel, Verifikationsbefehle |
 | `LICENSE-MIT`, `LICENSE-APACHE` | dual lizenziert, `MIT OR Apache-2.0` |
-| Issues | Epic #3 mit offenen Sub-Issues #1, #4–#10 und #12–#18; #2, #11, #19 und #20 geschlossen (#19 claw, #20 think provisioniert); #3 ausgegrillt |
+| Issues | Epic #3 mit offenen Sub-Issues #6–#9 und #12–#18; #1, #2, #4, #5, #10, #11, #19 und #20 geschlossen (#1 Windows-Spike, #19 claw, #20 think provisioniert); #3 ausgegrillt |
 
 ## Existiert nicht
 

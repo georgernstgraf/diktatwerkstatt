@@ -3,7 +3,7 @@ type: Reference
 title: Fallstricke
 description: Hart erarbeitete Fallen aus Audio, STT, Textübergabe, Bedienung und den drei Plattformen — nicht neu entdecken.
 tags: [referenz, fallstricke]
-generated: { by: opencode/general, at: 2026-11-21T08:40:06Z }
+generated: { by: opencode/general, at: 2026-11-26T07:29:11Z }
 status: stable
 sources:
   - id: whisper-silence
@@ -188,6 +188,15 @@ einem Wegwerf-Crate (`windows` 0.62.2, Rust 1.100.0).
   der WinRT-API `GetHistoryItemsAsync`): Text **ohne** Marker erscheint in der
   History, Text **mit** Markern nicht. Die Marker bleiben dabei als Formate in der
   Zwischenablage stehen; Windows wertet sie beim Aufnehmen in die History aus.
+- **Die Win32-Teile brauchen eine `cfg`-Trennung, sonst kompiliert Linux nicht.**
+  Der Wegwerf-Crate trug die `windows`-Abhängigkeit ungebunden und mischte
+  `use std::os::windows::ffi::OsStrExt` samt aller Win32-Aufrufe in eine einzige
+  Datei. Erst die Zerlegung — Windows-Teile in ein Modul hinter `#[cfg(windows)]`,
+  die `windows`-Abhängigkeit unter `[target.'cfg(windows)'.dependencies]` —
+  kompiliert auf Linux (think, cargo 1.100.0, 2026-11-26: `cargo build` und
+  `cargo clippy --all-targets` grün; das Linux-Binary läuft als No-Op mit
+  Exit 0). Die Schale (#16) nimmt dieselbe Trennung von Anfang an vor; `cpal`
+  bleibt global gebunden, weil es auf beiden Zielen gebraucht wird.
 
 ## Linux und Wayland
 
