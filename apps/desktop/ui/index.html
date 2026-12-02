@@ -6,28 +6,152 @@
 <title>Diktatwerkstatt</title>
 <style>
   :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
   body {
     font-family: system-ui, sans-serif;
     margin: 0 auto;
-    max-width: 42rem;
-    padding: 2.5rem 1.5rem;
-    line-height: 1.6;
+    max-width: 64rem;
+    padding: 1rem 1.5rem 2.5rem;
+    line-height: 1.5;
   }
-  h1 { font-size: 1.4rem; }
+  h1 { font-size: 1.3rem; margin: 0.4rem 0 0.2rem; }
+  h2 { font-size: 1.05rem; margin: 1.6rem 0 0.4rem; }
+
+  /* Zustandsleiste — passend zum Tray (IDLE … FEHLER) */
+  #zustandsleiste {
+    display: flex; align-items: center; gap: 0.8rem;
+    border-left: 4px solid var(--zustand-farbe, gray);
+    background: rgba(127, 127, 127, 0.08);
+    padding: 0.4rem 0.8rem; margin: 0.6rem 0 1rem;
+    min-height: 2.2rem;
+  }
+  #zustand { font-weight: 600; }
+  #meldung { flex: 1; color: #c01c28; white-space: pre-wrap; }
+  #meldung.weich { color: inherit; opacity: 0.8; }
+
+  .arbeitsflaeche { display: flex; gap: 1rem; align-items: flex-start; }
+  @media (max-width: 50rem) { .arbeitsflaeche { flex-direction: column; } }
+
+  /* FIFO — die letzten Diktate zum Nachlesen */
+  #fifo { flex: 0 0 15rem; }
+  @media (max-width: 50rem) { #fifo { flex: auto; } }
+  #fifo-liste { list-style: none; margin: 0.4rem 0; padding: 0; }
+  #fifo-liste button {
+    display: block; width: 100%; text-align: left; margin: 0.2rem 0;
+    padding: 0.35rem 0.5rem; font: inherit; cursor: pointer;
+    border: 1px solid rgba(127,127,127,0.4); border-radius: 6px;
+    background: transparent;
+  }
+  #fifo-liste button.gewaehlt { border-color: #3584e4; background: rgba(53,132,228,0.12); }
+  .fifo-meta { display: block; font-size: 0.78rem; opacity: 0.7; }
+
+  /* Reiter */
+  .reiterkopf { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+  .reiterknopf {
+    font: inherit; cursor: pointer; padding: 0.3rem 0.9rem;
+    border: 1px solid rgba(127,127,127,0.4); border-bottom: none;
+    border-radius: 6px 6px 0 0; background: rgba(127,127,127,0.1);
+  }
+  .reiterknopf.aktiv { background: rgba(53,132,228,0.18); font-weight: 600; }
+  .reiter-knoepfe { margin-left: auto; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .reiter-knoepfe button { font: inherit; cursor: pointer; padding: 0.3rem 0.7rem;
+    border-radius: 6px; border: 1px solid rgba(127,127,127,0.4); }
+  .reiter-knoepfe button.hauptknopf { border-color: #3584e4; font-weight: 600; }
+
+  #reiterflaeche { border-top: 1px solid rgba(127,127,127,0.4); padding-top: 0.5rem; }
+  textarea {
+    width: 100%; min-height: 18rem; font: inherit;
+    padding: 0.5rem; resize: vertical; border-radius: 6px;
+    border: 1px solid rgba(127,127,127,0.4);
+  }
+  textarea[readonly] { background: rgba(127,127,127,0.06); }
+  .versteckt { display: none; }
+  #reiterhinweis { font-size: 0.85rem; opacity: 0.75; margin: 0.2rem 0; min-height: 1.2em; }
+
+  /* Prompts */
+  .auswahlzeile { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0.4rem 0; }
+  .auswahlzeile label { display: flex; flex-direction: column; gap: 0.15rem; }
+  select, input[name="alias"] { font: inherit; padding: 0.25rem; border-radius: 6px;
+    border: 1px solid rgba(127,127,127,0.4); }
+  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid rgba(127,127,127,0.3); }
+  td.knopfzelle { white-space: nowrap; }
+  td.knopfzelle button { font: inherit; cursor: pointer; margin-right: 0.3rem;
+    padding: 0.15rem 0.5rem; border-radius: 6px; border: 1px solid rgba(127,127,127,0.4); }
+  #prompt-form { display: grid; gap: 0.4rem; max-width: 40rem; }
+  #prompt-form textarea { min-height: 6rem; }
+
   .hinweis {
-    border-left: 3px solid #3584e4;
-    padding: 0.6rem 1rem;
-    margin: 1.5rem 0;
-    background: rgba(53, 132, 228, 0.08);
+    border-left: 3px solid #3584e4; padding: 0.5rem 1rem; margin: 1.5rem 0 0.5rem;
+    background: rgba(53, 132, 228, 0.08); font-size: 0.9rem;
   }
-  .zukunft { color: dimgray; }
 </style>
 </head>
-<body>
+<body data-zustand="idle">
 <h1>Diktatwerkstatt</h1>
-<p class="zukunft">Dieses Fenster ist ein Platzhalter — die Workbench entsteht in Welle 4:
-Reiter für rohes und poliertes Transkript, FIFO der letzten Diktate, Prompt-Bibliothek,
-Korrekturlesen und der Knopf „In die Zwischenablage“.</p>
+<div id="zustandsleiste">
+  <span id="zustand">Bereit</span>
+  <span id="meldung" class="weich"></span>
+</div>
+
+<div class="arbeitsflaeche">
+  <section id="fifo">
+    <h2>Letzte Diktate</h2>
+    <button id="neu-aus-ablage">Neues Diktat aus der Zwischenablage</button>
+    <ul id="fifo-liste"></ul>
+  </section>
+
+  <section id="arbeit">
+    <div class="reiterkopf">
+      <button class="reiterknopf aktiv" data-ansicht="roh">Rohes Transkript</button>
+      <button class="reiterknopf" data-ansicht="poliert">Poliertes Transkript</button>
+      <div class="reiter-knoepfe">
+        <button id="anhaengen">Anhängen (aus der Zwischenablage)</button>
+        <button id="anwenden" class="hauptknopf">Prompt anwenden</button>
+        <button id="kopieren">In die Zwischenablage</button>
+      </div>
+    </div>
+    <div id="reiterflaeche">
+      <p id="reiterhinweis"></p>
+      <textarea id="reiter-roh" spellcheck="false"></textarea>
+      <textarea id="reiter-poliert" spellcheck="false" class="versteckt"></textarea>
+    </div>
+  </section>
+</div>
+
+<section id="prompts">
+  <h2>Prompts</h2>
+  <div class="auswahlzeile">
+    <label>System-Prompt
+      <select id="auswahl-system"><option value="">— keiner —</option></select>
+    </label>
+    <label>User-Prompt
+      <select id="auswahl-user"><option value="">— keiner —</option></select>
+    </label>
+  </div>
+  <table>
+    <thead><tr><th>Alias</th><th>Art</th><th>Text</th><th></th></tr></thead>
+    <tbody id="prompt-zeilen"></tbody>
+  </table>
+  <form id="prompt-form">
+    <input type="hidden" id="prompt-id" value="">
+    <label>Alias <input name="alias" required></label>
+    <label>Art
+      <select id="prompt-art">
+        <option value="user">User-Prompt (die Aufgabe)</option>
+        <option value="system">System-Prompt (Rolle, Ausgabeformat)</option>
+      </select>
+    </label>
+    <label>Text (im User-Prompt steht <code>{{text}}</code> für das Transkript)
+      <textarea name="text"></textarea>
+    </label>
+    <div>
+      <button type="submit" id="prompt-speichern">Anlegen</button>
+      <button type="button" id="prompt-abbrechen" class="versteckt">Abbrechen</button>
+    </div>
+  </form>
+</section>
+
 <div class="hinweis">
   <strong>Ehrlichkeit zur Zwischenablage:</strong> Unter Linux gibt es keinen
   verlässlichen Ausschluss aus Clipboard-Historien. Ein installierter
@@ -36,8 +160,415 @@ Korrekturlesen und der Knopf „In die Zwischenablage“.</p>
   Zusage.
 </div>
 <div class="hinweis">
-  Die Zustände (Aufnahme, Transkription, Politur, Fehler) erscheinen hier
-  ebenfalls in Welle 4 — bis dahin zeigt das Tray-Symbol den Zustand.
+  Wer eine Ansicht bearbeitet, liefert sie: der Reiterwechsel, der Wechsel zu
+  einem anderen Diktat und das Schließen des Fensters schreiben den Text in
+  die Zwischenablage — ohne Einfügen. Der Knopf „In die Zwischenablage“
+  liefert den sichtbaren Reiter jederzeit.
 </div>
+
+<script>
+"use strict";
+// Die Workbench: reines Frontend ohne Build-Step (withGlobalTauri). Der
+// Zustand wohnt im Arbeiter-Thread — hier steht nur der Schatten, und jede
+// Entscheidung fragt ihn.
+
+const invoke = window.__TAURI__.core.invoke;
+const listen = window.__TAURI__.event.listen;
+const fenster = window.__TAURI__.window.getCurrentWindow();
+
+const ZUSTAND_WORTE = {
+  idle: "Bereit",
+  recording: "Aufnahme läuft",
+  paused: "Pausiert",
+  transcribing: "Transkribiere",
+  polishing: "Politiere",
+  ready: "Geliefert (roh)",
+  polished: "Geliefert (poliert)",
+  fehler: "Fehler — Hinweis rechts",
+};
+const ZUSTAND_FARBEN = {
+  recording: "#e01b24", paused: "#f5c211", transcribing: "#3584e4",
+  polishing: "#9141ac", ready: "#2ec27e", polished: "#26a269", fehler: "#c01c28",
+};
+
+// Schatten des Arbeiter-Threads.
+let fifo = [];
+let prompts = [];
+let auswahl = { system: null, user: null, gueltig: false };
+let selektiert = null;            // Kennung des geladenen Diktats
+let offen = false;                // ist das geladene Diktat offen?
+let ansicht = "roh";              // der sichtbare Reiter
+let schmutzig = { roh: false, poliert: false };
+let aufnahme = null;              // die laufende Aufnahme (falls verfolgt)
+let zustand = "idle";
+let fragmentNummer = 0;
+
+const $ = (id) => document.getElementById(id);
+const rohEl = () => $("reiter-roh");
+const poliertEl = () => $("reiter-poliert");
+const meldungEl = () => $("meldung");
+let meldungTimer = null;
+
+// --- Meldungen -----------------------------------------------------------
+
+function zeigeMeldung(text, weich = false) {
+  meldungEl().textContent = text ?? "";
+  meldungEl().classList.toggle("weich", weich && text !== "");
+  if (meldungTimer) clearTimeout(meldungTimer);
+  if (weich) meldungTimer = setTimeout(() => { meldungEl().textContent = ""; }, 6000);
+}
+
+async function ruf(name, args) {
+  try {
+    return await invoke(name, args);
+  } catch (meldung) {
+    zeigeMeldung(meldung?.text ?? String(meldung));
+    return null;
+  }
+}
+
+// --- Reiter und Lieferung -------------------------------------------------
+
+function textVon(ansichtName) {
+  return ansichtName === "roh" ? rohEl().value : poliertEl().value;
+}
+
+async function verlasse() {
+  // „Wer bearbeitet, liefert": speichern und bedingungslos liefern, beide
+  // Formate, kein Einfügen. Verweigert der Faden (etwa: offenes Diktat),
+  // fällt der Edit still — der Wechsel geht trotzdem durch.
+  if (!schmutzig[ansicht] || selektiert === null) return;
+  try {
+    const antwort = await invoke("verlasse_ansicht",
+      { id: selektiert, ansicht, text: textVon(ansicht) });
+    schmutzig[ansicht] = false;
+    uebernimmDiktat(antwort);
+    zeigeMeldung(antwort.meldung?.text ?? "");
+  } catch (meldung) {
+    schmutzig[ansicht] = false;
+    zeigeMeldung(meldung?.text ?? String(meldung));
+  }
+}
+
+async function wechsleReiter(ziel) {
+  if (ziel === ansicht) return;
+  await verlasse();
+  ansicht = ziel;
+  zeigeReiter();
+}
+
+function zeigeReiter() {
+  for (const knopf of document.querySelectorAll(".reiterknopf")) {
+    knopf.classList.toggle("aktiv", knopf.dataset.ansicht === ansicht);
+  }
+  rohEl().classList.toggle("versteckt", ansicht !== "roh");
+  poliertEl().classList.toggle("versteckt", ansicht !== "poliert");
+  setzeSchreibschutz();
+}
+
+function setzeSchreibschutz() {
+  // Ein offenes Diktat nimmt keine Edits an: der Rohtext wächst mit der
+  // laufenden Transkription, der Abschluss würde jede Korrektur still
+  // überschreiben (der Faden verweigert zusätzlich).
+  rohEl().readOnly = offen;
+  poliertEl().readOnly = offen;
+  $("reiterhinweis").textContent = offen
+    ? "Transkription läuft — der Rohtext wächst mit; korrigieren und polieren erst nach dem Abschluss."
+    : "";
+}
+
+// --- Diktate ---------------------------------------------------------------
+
+function uebernimmDiktat(antwort) {
+  if (!antwort?.diktat) return;
+  const diktat = antwort.diktat;
+  selektiert = diktat.id;
+  offen = diktat.offen;
+  rohEl().value = diktat.rohtext;
+  poliertEl().value = diktat.poliert ?? "";   // kein Poliertes ⇒ leerer Reiter
+  schmutzig = { roh: false, poliert: false };
+  setzeSchreibschutz();
+  zeigeReiter();
+  if (antwort.fifo) { fifo = antwort.fifo; renderFifo(); }
+}
+
+async function waehleDiktat(id) {
+  await verlasse();
+  const antwort = await ruf("lese_diktat", { id });
+  uebernimmDiktat(antwort);
+  renderFifo();
+}
+
+async function speichere(ansichtName) {
+  // Bestandssicherung bei Blur („change"): der Verlassen-Auslöser liefert,
+  // das hier speichert nur — correct_raw verwirft das Polierte sichtbar.
+  if (!schmutzig[ansichtName] || selektiert === null) return;
+  const befehl = ansichtName === "roh" ? "korrigiere_rohtext" : "setze_poliert";
+  const antwort = await ruf(befehl, { id: selektiert, text: textVon(ansichtName) });
+  if (antwort) {
+    schmutzig[ansichtName] = false;
+    uebernimmDiktat(antwort);
+  }
+}
+
+function renderFifo() {
+  const liste = $("fifo-liste");
+  liste.textContent = "";
+  for (const eintrag of fifo) {
+    const li = document.createElement("li");
+    const knopf = document.createElement("button");
+    if (eintrag.id === selektiert) knopf.classList.add("gewaehlt");
+    knopf.textContent = eintrag.vorschau || "(leer)";
+    const meta = [];
+    if (eintrag.offen) meta.push("offen");
+    if (eintrag.hat_poliert) meta.push("poliert");
+    const zeit = new Date(eintrag.created_at);
+    if (!Number.isNaN(zeit.getTime())) {
+      meta.unshift(zeit.toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" }));
+    }
+    const metaEl = document.createElement("span");
+    metaEl.className = "fifo-meta";
+    metaEl.textContent = meta.join(" · ");
+    knopf.append(metaEl);
+    knopf.addEventListener("click", () => waehleDiktat(eintrag.id));
+    li.append(knopf);
+    liste.append(li);
+  }
+}
+
+// --- Prompts ----------------------------------------------------------------
+
+function renderPrompts() {
+  const systemWaehler = $("auswahl-system");
+  const userWaehler = $("auswahl-user");
+  for (const [waehler, istSystem] of [[systemWaehler, true], [userWaehler, false]]) {
+    waehler.textContent = "";
+    const leer = document.createElement("option");
+    leer.value = "";
+    leer.textContent = "— keiner —";
+    waehler.append(leer);
+    for (const prompt of prompts.filter(p => p.ist_system === istSystem)) {
+      const option = document.createElement("option");
+      option.value = String(prompt.id);
+      option.textContent = prompt.alias;
+      waehler.append(option);
+    }
+    waehler.value = String((istSystem ? auswahl.system : auswahl.user) ?? "");
+  }
+
+  const zeilen = $("prompt-zeilen");
+  zeilen.textContent = "";
+  for (const prompt of prompts) {
+    const zeile = document.createElement("tr");
+    const zelle = (inhalt) => {
+      const td = document.createElement("td");
+      td.textContent = inhalt;
+      return td;
+    };
+    const knopfZelle = document.createElement("td");
+    knopfZelle.className = "knopfzelle";
+    const bearbeiten = document.createElement("button");
+    bearbeiten.textContent = "Bearbeiten";
+    bearbeiten.addEventListener("click", () => {
+      $("prompt-id").value = String(prompt.id);
+      document.querySelector('input[name="alias"]').value = prompt.alias;
+      $("prompt-art").value = prompt.ist_system ? "system" : "user";
+      document.querySelector('#prompt-form textarea').value = prompt.text;
+      $("prompt-speichern").textContent = "Übernehmen";
+      $("prompt-abbrechen").classList.remove("versteckt");
+    });
+    const loeschen = document.createElement("button");
+    loeschen.textContent = "Löschen";
+    loeschen.addEventListener("click", async () => {
+      const antwort = await ruf("prompt_loeschen", { id: prompt.id });
+      if (antwort) uebernimmPrompts(antwort);
+    });
+    knopfZelle.append(bearbeiten, loeschen);
+    zeile.append(zelle(prompt.alias),
+      zelle(prompt.ist_system ? "System" : "User"),
+      zelle(prompt.text.length > 60 ? prompt.text.slice(0, 60) + " …" : prompt.text),
+      knopfZelle);
+    zeilen.append(zeile);
+  }
+}
+
+function uebernimmPrompts(antwort) {
+  if (antwort?.prompts) prompts = antwort.prompts;
+  if (antwort?.auswahl) auswahl = antwort.auswahl;
+  renderPrompts();
+}
+
+function leerePromptForm() {
+  $("prompt-id").value = "";
+  document.querySelector('input[name="alias"]').value = "";
+  $("prompt-art").value = "user";
+  document.querySelector('#prompt-form textarea').value = "";
+  $("prompt-speichern").textContent = "Anlegen";
+  $("prompt-abbrechen").classList.add("versteckt");
+}
+
+async function waehleAuswahl() {
+  const system = $("auswahl-system").value;
+  const user = $("auswahl-user").value;
+  const antwort = await ruf("auswahl_setzen",
+    { system: system ? Number(system) : null, user: user ? Number(user) : null });
+  uebernimmPrompts(antwort);
+}
+
+// --- Knöpfe ------------------------------------------------------------------
+
+async function kopiere() {
+  if (selektiert === null) return;
+  const antwort = await ruf("kopiere_ansicht",
+    { id: selektiert, ansicht, text: textVon(ansicht) });
+  if (antwort) zeigeMeldung("Der sichtbare Reiter liegt in der Zwischenablage.", true);
+}
+
+async function haengeAn() {
+  if (selektiert === null) return;
+  const antwort = await ruf("anhaengen", { id: selektiert });
+  if (antwort) {
+    uebernimmDiktat(antwort);
+    zeigeMeldung("Der Text aus der Zwischenablage ist angehängt.", true);
+  }
+}
+
+async function neuesDiktat() {
+  const antwort = await ruf("neues_diktat");
+  if (antwort) uebernimmDiktat(antwort);
+}
+
+async function wendeAn() {
+  if (selektiert === null) return;
+  const antwort = await ruf("prompt_anwenden", { id: selektiert });
+  if (antwort) {
+    uebernimmDiktat(antwort);
+    zeigeMeldung("Politiert und in die Zwischenablage gelegt — nicht eingefügt.", true);
+  }
+}
+
+// --- Ereignisse des Fadens -----------------------------------------------------
+
+function zeigeZustand() {
+  $("zustand").textContent = ZUSTAND_WORTE[zustand] ?? zustand;
+  if (zustand === "transcribing" && fragmentNummer > 0) {
+    $("zustand").textContent += ` — Fragment ${fragmentNummer}`;
+  }
+  document.body.dataset.zustand = zustand;
+  document.documentElement.style.setProperty(
+    "--zustand-farbe", ZUSTAND_FARBEN[zustand] ?? "gray");
+}
+
+async function frischeFifo() {
+  const antwort = await ruf("start_daten");
+  if (antwort) {
+    fifo = antwort.fifo ?? [];
+    uebernimmPrompts(antwort);
+    renderFifo();
+  }
+}
+
+async function registriereEreignisse() {
+  await listen("workbench:zustand", (ereignis) => {
+    zustand = ereignis.payload.zustand;
+    zeigeZustand();
+  });
+  await listen("workbench:fragment", (ereignis) => {
+    fragmentNummer = ereignis.payload.nummer;
+    // Der Rohtext wächst mit — nur im unveränderten, verfolgten Reiter;
+    // eigene Edits (im geschützten Reiter ohnehin unmöglich) werden nie
+    // überschrieben.
+    if (aufnahme !== null && selektiert === aufnahme && !schmutzig.roh) {
+      rohEl().value += ereignis.payload.text;
+    }
+    zeigeZustand();
+  });
+  await listen("workbench:aufnahme", (ereignis) => {
+    aufnahme = ereignis.payload.id;
+    fragmentNummer = 0;
+    // Das Fenster folgt dem neuen Diktat — außer der Nutzer bearbeitet
+    // gerade sichtbar etwas anderes: seine Auswahl bleibt.
+    if (!schmutzig.roh && !schmutzig.poliert) waehleDiktat(aufnahme);
+  });
+  await listen("workbench:fertig", (ereignis) => {
+    if (aufnahme === ereignis.payload.id) aufnahme = null;
+    // Der autoritative Stand: jede Abweichung vom Mitwachsen heilt hier.
+    if (selektiert === ereignis.payload.id && !schmutzig.roh && !schmutzig.poliert) {
+      offen = ereignis.payload.offen;
+      rohEl().value = ereignis.payload.rohtext;
+      poliertEl().value = ereignis.payload.poliert ?? "";
+      setzeSchreibschutz();
+    }
+    frischeFifo();
+  });
+  await listen("workbench:fehler", (ereignis) => {
+    zeigeMeldung(ereignis.payload.meldung);
+  });
+  await listen("workbench:schliessen", async () => {
+    // Fensterschließen ist ein Auslöser: erst liefern (falls bearbeitet),
+    // dann verstecken — die Tray-App lebt weiter, „Beenden" wohnt im Tray.
+    await verlasse();
+    await fenster.hide();
+  });
+}
+
+// --- Start ---------------------------------------------------------------------
+
+window.addEventListener("DOMContentLoaded", async () => {
+  // Reiter.
+  for (const knopf of document.querySelectorAll(".reiterknopf")) {
+    knopf.addEventListener("click", () => wechsleReiter(knopf.dataset.ansicht));
+  }
+  for (const [element, ansichtName] of [[rohEl(), "roh"], [poliertEl(), "poliert"]]) {
+    element.addEventListener("input", () => { schmutzig[ansichtName] = true; });
+    element.addEventListener("change", () => speichere(ansichtName));
+  }
+
+  // Knöpfe.
+  $("kopieren").addEventListener("click", kopiere);
+  $("anhaengen").addEventListener("click", haengeAn);
+  $("anwenden").addEventListener("click", wendeAn);
+  $("neu-aus-ablage").addEventListener("click", neuesDiktat);
+
+  // Prompts.
+  $("auswahl-system").addEventListener("change", waehleAuswahl);
+  $("auswahl-user").addEventListener("change", waehleAuswahl);
+  $("prompt-form").addEventListener("submit", async (ereignis) => {
+    ereignis.preventDefault();
+    const alias = document.querySelector('input[name="alias"]').value.trim();
+    const text = document.querySelector('#prompt-form textarea').value;
+    const istSystem = $("prompt-art").value === "system";
+    if (!alias || !text) return;
+    const id = $("prompt-id").value;
+    const antwort = id
+      ? await ruf("prompt_aendern", { id: Number(id), alias, istSystem, text })
+      : await ruf("prompt_anlegen", { alias, istSystem, text });
+    if (antwort) { leerePromptForm(); uebernimmPrompts(antwort); }
+  });
+  $("prompt-abbrechen").addEventListener("click", leerePromptForm);
+
+  // Auffrischen beim Sichtbarwerden — nur Lesen, nie Liefern: der
+  // Fokusverlust ist bewusst KEIN Auslöser (DECISIONS 2026-12-02).
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      if (selektiert !== null && !schmutzig.roh && !schmutzig.poliert) {
+        invoke("lese_diktat", { id: selektiert }).then(uebernimmDiktat);
+      }
+      frischeFifo();
+    }
+  });
+
+  await registriereEreignisse();
+  const antwort = await ruf("start_daten");
+  if (antwort) {
+    fifo = antwort.fifo ?? [];
+    uebernimmPrompts(antwort);
+    zustand = antwort.zustand ?? "idle";
+    zeigeZustand();
+    renderFifo();
+    if (fifo.length) await waehleDiktat(fifo[0].id);
+  }
+});
+</script>
 </body>
 </html>
