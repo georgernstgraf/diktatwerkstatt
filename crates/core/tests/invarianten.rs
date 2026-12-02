@@ -439,6 +439,62 @@ fn fifo_holds_at_most_n_dictations() {
     assert!(!columns(&database(&tmp), "diktat").contains(&"pinned".to_string()));
 }
 
+#[test]
+fn clipboard_dictation_is_born_finished() {
+    // Invariante 1: `audio_dir` ist der einzige Zustandsmarker — ein Diktat
+    // aus der Zwischenablage hat kein Audio und darum `NULL`: abgeschlossen
+    // geboren und trotzdem sofort append- und polierfähig.
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = store(&tmp);
+
+    let diktat = store
+        .begin_dictation_from_text("Protokoll der Besprechung", 7)
+        .unwrap();
+    assert!(!diktat.is_open(), "kein audio_dir — abgeschlossen geboren");
+    assert_eq!(diktat.raw_text, "Protokoll der Besprechung");
+
+    // Append und Politur gehen sofort, ohne Wiederaufnahme.
+    let appended = store.append_raw(diktat.id, " — Nachtrag").unwrap();
+    assert_eq!(appended.raw_text, "Protokoll der Besprechung — Nachtrag");
+    let polished = store
+        .set_polished(diktat.id, "Protokoll der Besprechung — Nachtrag")
+        .unwrap();
+    assert_eq!(
+        polished.polished_text.as_deref(),
+        Some("Protokoll der Besprechung — Nachtrag")
+    );
+}
+
+#[test]
+fn clipboard_dictation_honours_fifo() {
+    // Invariante 9: das Diktat aus der Zwischenablage zählt für den FIFO und
+    // verdrängt das älteste — samt Arbeitsverzeichnis, wie jedes andere.
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = store(&tmp);
+
+    let mut dictations = Vec::new();
+    for _ in 0..3 {
+        dictations.push(store.begin_dictation(&audio_root(&tmp), 3).unwrap());
+    }
+    let from_text = store
+        .begin_dictation_from_text("Langes Protokoll", 3)
+        .unwrap();
+
+    assert!(matches!(
+        store.get(dictations[0].id),
+        Err(Error::DiktatNotFound { id }) if id == dictations[0].id
+    ));
+    assert!(
+        !dictations[0].audio_dir.as_ref().unwrap().exists(),
+        "das Arbeitsverzeichnis fällt mit dem verdrängten Diktat"
+    );
+    let remaining = store.list(10).unwrap();
+    assert_eq!(
+        remaining.iter().map(|diktat| diktat.id).collect::<Vec<_>>(),
+        vec![from_text.id, dictations[2].id, dictations[1].id]
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Invariante 10
 // ---------------------------------------------------------------------------

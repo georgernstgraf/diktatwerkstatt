@@ -5,6 +5,8 @@
 //!
 //! - [`Store::begin_dictation`] — ein Diktat entsteht, das Arbeitsverzeichnis
 //!   auch, das älteste fällt aus dem FIFO (Invarianten 1 und 9).
+//! - [`Store::begin_dictation_from_text`] — ein Diktat aus der Zwischenablage,
+//!   abgeschlossen geboren, ohne Arbeitsverzeichnis (Way der langen Protokolle).
 //! - [`Store::commit_raw_text`] → [`Store::remove_working_dir`] — der
 //!   Abschluss, in dieser Reihenfolge (Invariante 3). [`Store::finish_transcription`]
 //!   ist der eine Weg, der beide ruft.
@@ -242,21 +244,38 @@ impl Store {
             params![path_for_db(&directory), id],
         )?;
 
-        let evicted: Vec<Option<String>> = {
-            let mut statement = tx.prepare(
-                "SELECT audio_dir FROM diktat \
-                 WHERE id NOT IN (SELECT id FROM diktat ORDER BY id DESC LIMIT ?1)",
-            )?;
-            let rows = statement.query_map([limit], |row| row.get(0))?;
-            rows.collect::<rusqlite::Result<Vec<_>>>()?
-        };
-        if !evicted.is_empty() {
-            tx.execute(
-                "DELETE FROM diktat \
-                 WHERE id NOT IN (SELECT id FROM diktat ORDER BY id DESC LIMIT ?1)",
-                [limit],
-            )?;
+        let evicted = evict_beyond_fifo(&tx, limit)?;
+        tx.commit()?;
+
+        for directory in evicted.into_iter().flatten() {
+            let _ = WorkingDir::new(directory).remove();
         }
+
+        self.get(id)
+    }
+
+    /// Legt ein Diktat aus der Zwischenablage an: roher Text, kein Audio,
+    /// `audio_dir` bleibt `NULL` — das Diktat ist **abgeschlossen geboren**
+    /// (Invariante 1) und sofort append- und polierfähig
+    /// (`docs/ai/DOMAIN.md`, „Ablauf: Diktat aus der Zwischenablage").
+    ///
+    /// Der Weg für lange Protokolle (DECISIONS 2026-11-16): Woher der Text
+    /// stammt, wird nicht gespeichert. `fifo_limit` räumt wie bei
+    /// [`begin_dictation`] (Invariante 9) — die Verzeichnisse verdrängter
+    /// Diktate verschwinden erst nach dem Commit.
+    pub fn begin_dictation_from_text(
+        &mut self,
+        raw_text: &str,
+        fifo_limit: usize,
+    ) -> Result<Diktat> {
+        let limit = i64::try_from(fifo_limit.max(1)).unwrap_or(i64::MAX);
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO diktat (created_at, audio_dir, raw_text) VALUES (?1, NULL, ?2)",
+            params![now_local_iso8601(), raw_text],
+        )?;
+        let id = tx.last_insert_rowid();
+        let evicted = evict_beyond_fifo(&tx, limit)?;
         tx.commit()?;
 
         for directory in evicted.into_iter().flatten() {
@@ -506,6 +525,29 @@ impl Store {
         }
         Ok(())
     }
+}
+
+/// Räumt den FIFO auf (Invariante 9): Diktate jenseits von `limit` fallen
+/// **im** Commit — ihre `audio_dir`-Pfade gehen zurück, damit der Aufrufer
+/// die Verzeichnisse erst **nach** dem Commit löscht (dieselbe Regel wie beim
+/// Anlegen: ein Rollback hinterlässt keine Diktate ohne Verzeichnis).
+fn evict_beyond_fifo(tx: &Connection, limit: i64) -> Result<Vec<Option<String>>> {
+    let evicted: Vec<Option<String>> = {
+        let mut statement = tx.prepare(
+            "SELECT audio_dir FROM diktat \
+             WHERE id NOT IN (SELECT id FROM diktat ORDER BY id DESC LIMIT ?1)",
+        )?;
+        let rows = statement.query_map([limit], |row| row.get(0))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    if !evicted.is_empty() {
+        tx.execute(
+            "DELETE FROM diktat \
+             WHERE id NOT IN (SELECT id FROM diktat ORDER BY id DESC LIMIT ?1)",
+            [limit],
+        )?;
+    }
+    Ok(evicted)
 }
 
 fn diktat_from_row(row: &Row<'_>) -> rusqlite::Result<Diktat> {
