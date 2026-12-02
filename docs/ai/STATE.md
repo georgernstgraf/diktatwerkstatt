@@ -3,7 +3,7 @@ type: State
 title: Zustand
 description: Was existiert, was noch nicht, und wie man es prüft.
 tags: [zustand]
-generated: { by: opencode/general, at: 2026-12-02T12:00:00Z }
+generated: { by: opencode/general, at: 2026-12-02T23:55:00Z }
 status: stable
 ---
 
@@ -30,6 +30,7 @@ status: stable
 | `apps/desktop/src/workbench.rs` | **Workbench-Logik aus #7** (2026-12-02): die Fenster-Befehle als reine Logik gegen Engine/Store — Start/`Diktat`/`KorrigiereRohtext`/`SetzePoliert`/`VerlasseAnsicht`/`KopiereAnsicht`/`NeuesDiktat`/`Anhaengen`/`PromptAnwenden`/Prompt-CRUD/`AuswahlSetzen` — hardwarefrei getestet (temp-Store + Fake-Politur, 21 Tests); „Prompt anwenden" über eine eigene `LlmPolisher`-Instanz der Schale (keine neue Kern-API); Prompt-Auswahl hält IDs, räumt beim Löschen/Artwechsel auf und betankt die Engine |
 | `apps/desktop/src/ipc.rs`, `hotkeys/mod.rs`, `runtime.rs`, `capabilities/default.json`, `build.rs` | **IPC-Verdrahtung aus #7**: Tauri-Commands (marshallen nur, `spawn_blocking`-Antworten), `ShellEvent::Ui`, der Arbeiter-Thread führt die Befehle aus und behält Tray-Zustand (`workbench:zustand`) und Aufnahme-Verfolgung; `MeldenderTranskriber` meldet jede fertige Fragment-Transkription (mitwachsender Rohtext, 2 Tests); Tauris ACL über `AppManifest::commands` + Capability-Datei |
 | `apps/desktop/ui/index.html` | **Frontend aus #7** (plain HTML/CSS/JS, kein Build-Step, `withGlobalTauri`): zwei editierbare Reiter, FIFO-Liste, Prompt-Bibliothek mit CRUD und zwei Auswahlfeldern, „Prompt anwenden", „Neues Diktat aus der Zwischenablage", „Anhängen", Knopf „In die Zwischenablage", Zustandsleiste; Lieferung bei Reiterwechsel, Diktatwechsel und Fensterschließen (Fokusverlust bewusst keiner) |
+| `scripts/build-appimage.sh` | **AppImage-Bau aus #17** (2026-12-02, AppImage-Teil): ein Aufruf — Release-Build der Schale, AppDir mit zeichengenauer E8-Desktop-Datei und 128er-Icon, linuxdeploy mit GTK-Plugin (WebKitGTK & Co. gebündelt; `libayatana-*` bewusst draußen, E7 — die Tray-Bibliothek wird erst zur Laufzeit gedlopen't, der Exclude ist doppelte Absicherung), Auslieferung nach `~/Applications/diktatwerkstatt/Diktatwerkstatt-<Version>-x86_64.AppImage`, danach drei Prüfungen: AppDir (E8), AppImage-Extrakt und `--dry-run` aus dem AppImage gegen das nackte Binary; `--pruefen <AppDir>` als Gegenproben-Modus. Artefakt 0.1.0: 86 MB, **Live-Abnahme ausstehend**; das AppImage wird nicht committet |
 | `README.md` | Beschreibung, Abgrenzung, Architekturbild, Lizenz — drei Ziele, ein Kern |
 | `CONTEXT.md` | Vokabular inkl. **Plattformschale**, **Fähigkeitsleiter**, **Diktierplatz**, bewusster Abgrenzungen und Zustandsübergängen |
 | `docs/ai/DOMAIN.md` | zwei Tabellen, zehn Invarianten, **Fähigkeitsleiter**, Abläufe, Arbeitsverzeichnis, Lieferformate je Plattform, Fehlerfälle |
@@ -41,7 +42,7 @@ status: stable
 | `docs/ai/STATE.md` | diese Datei |
 | `AGENTS.md` | Stack, Schichtungsregel, Verifikationsbefehle |
 | `LICENSE-MIT`, `LICENSE-APACHE` | dual lizenziert, `MIT OR Apache-2.0` |
-| Issues | Epic #3 mit offenen Sub-Issues #7–#9 und #12–#18; #1, #2, #4, #5, #6, #8, #10, #11, #19 und #20 geschlossen (#1 Windows-Spike, #6 STT-/LLM-Client, #8 Fast Path, #19 claw, #20 think provisioniert); #3 ausgegrillt |
+| Issues | Epic #3 mit offenen Sub-Issues #7–#9 und #12–#18 (in #17 steht der AppImage-Teil seit 2026-12-02, Live-Abnahme und `.deb` offen); #1, #2, #4, #5, #6, #8, #10, #11, #19 und #20 geschlossen (#1 Windows-Spike, #6 STT-/LLM-Client, #8 Fast Path, #19 claw, #20 think provisioniert); #3 ausgegrillt |
 
 ## Existiert nicht
 
@@ -49,7 +50,9 @@ status: stable
   gemessen und geschlossen, #13 steht aus). Die Linux-Schale (#14) und die
   Workbench (#7) stehen implementiert, ihre **Live-Abnahme** (end-to-end in
   echter Sitzung) steht aus.
-- Keine Paketierung (#9, AppImage/`.deb` nach E7).
+- Kein `.deb` und keine Windows-/macOS-Paketierung (#9/#18) — das
+  Linux-AppImage aus #17 steht (Skript + Artefakt, s. o.); `.deb` ist nach E7
+  der zweite Weg und bleibt offen.
 - Keine CI: die drei `cargo`-Befehle laufen von Hand, vor jedem Commit.
 - Kein Windows-VM-Gast auf think: qemu, libvirt, OVMF und swtpm sind
   installiert, es ist aber noch kein Gast definiert.

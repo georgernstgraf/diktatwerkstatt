@@ -1,5 +1,45 @@
 # Persistenz-Log
 
+## 2026-12-02 — AppImage: linuxdeploy-Route, Buildskript, Startanleitung (#17)
+
+* **Erledigt**: das AppImage der Diktatwerkstatt steht — der
+  AppImage-Teil von #17. `scripts/build-appimage.sh` baut von Grund auf
+  wiederholbar: Release-Build der Schale (mit Frische-Bedingung — ist irgendeine
+  Quelle neuer als das Binary, bricht der Lauf ab, statt ein altes Binary zu
+  packen), AppDir mit zeichengenauer E8-Desktop-Datei
+  (`at.priv.graf.Diktatwerkstatt.desktop`, App-ID aus `app_id.rs` gelesen, nicht
+  hartkodiert) und 128er-Icon, Bündelung über linuxdeploy mit dem GTK-Plugin
+  (WebKitGTK, JavaScriptCore, Soup, GStreamer-Basis, GTK-Stack, gdk-pixbuf-
+  Loader, immodules, printbackends — die Datei wird groß, E7 akzeptiert),
+  Auslieferung nach
+  `~/Applications/diktatwerkstatt/Diktatwerkstatt-0.1.0-x86_64.AppImage`
+  (86 MB, sha256 0004205b90c962b76b198fb33be0f41388ae0edfc923aa096618f44dddbe3db4),
+  nicht committet. Danach prüft das Skript dreifach: AppDir (E8), AppImage-
+  Extrakt und `--dry-run` aus dem AppImage gegen das nackte Binary
+  (Fähigkeitssatz byte-gleich); `--pruefen <AppDir>` ist der Gegenproben-Modus.
+* **AppIndicator-Ausschluss (E7)**: die Tray-Bibliothek
+  `libayatana-appindicator3` wird von `libappindicator-sys` 0.9.0 (via
+  `tray-icon`) **erst zur Laufzeit gedlopen't** — kein `NEEDED`-Eintrag, also
+  Host-Bibliothek erzwungen und für linuxdeploy unsichtbar;
+  `--exclude-library 'libayatana-*'` bleibt als doppelte Absicherung im Skript.
+* **Gegenproben**: (a) falsch benannte Desktop-Datei im AppDir ⇒
+  Prüfschritt rot („Desktop-Datei fehlt oder heißt nicht zeichengenau E8"),
+  ebenso falsches `Icon=`; (b) Baustschritt auskommentiert + Quelle angerührt ⇒
+  klarer Abbruch („Release-Binary ist älter als die Quellen … — erst neu
+  bauen") statt altes Binary zu packen.
+* **Befunde** (alles in `PITFALLS.md`, „AppImage-Bau"): das GTK-Plugin hat
+  keine Release-Assets (404) — es ist ein Shellskript auf master; das
+  Ausgabe-Plugin schreibt ins CWD (`LDAI_OUTPUT`, kein `*_DIR`); der generierte
+  AppRun-Hook erzwingt `GTK_THEME=Adwaita:light|dark` und `GDK_BACKEND=x11`
+  (unter Wayland läuft das Fenster also über XWayland — Live-Prüfpunkt,
+  dokumentiert, nicht geflickt); `Categories=Office;TextTools;` statt zweier
+  Hauptkategorien; appimagetool lädt den Typ-2-Runtime beim Packen aus dem
+  Netz; `libasound.so.2` ist auf der linuxdeploy-Blacklist (Audio läuft über
+  die Host-ALSA).
+* **Offen**: Live-Abnahme (echte Sitzung), `.deb` (bewusst vertagt),
+  AppStream-Metadaten (optional), `StartupWMClass=diktatwerkstatt` per
+  `xprop` nachweisen.
+
 ## 2026-12-02 — Workbench: Reiter, Prompts, FIFO, Lieferknopf, Liefer-Auslöser (#7)
 
 * **Erledigt**: die Workbench steht — das Fenster hat Leben (#7).

@@ -107,6 +107,9 @@ steht die Linux-Schale auf den belegten Spike-Befunden;
 Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12, erledigt),
 Linux-Schale (#14, Implementierung steht, Live-Abnahme ausstehend),
 Workbench (#7, Implementierung steht, Live-Abnahme ausstehend),
+Linux-Paketierung (#17: AppImage-Teil steht seit 2026-12-02 —
+`scripts/build-appimage.sh`, Artefakt in `~/Applications/diktatwerkstatt/`,
+Live-Abnahme ausstehend, `.deb` bewusst noch offen),
 macOS-Spike (#13), Windows-Spike (#1, erledigt).
 Das Grill-Ergebnis steht als Kommentar an Epic #3 und ist in `CONTEXT.md`,
 `DOMAIN.md` und `DECISIONS.md` eingearbeitet; die Beschlusslage vom 2026-11-16
@@ -192,9 +195,13 @@ Non-Login-Shell startet.
 also für Kern und Spikes, nicht für Tauri-Schalen.
 
 **think ist seit 2026-11-21 der Kern-Bauplatz** (#20): cargo 1.100.0 mit
-`clippy`/`rustfmt` und `libasound2-dev`, 4 Kerne und 30 GB RAM. Auch dort fehlen
-die Tauri-`-dev`-Pakete: Schalen und AppImage baut **claw**, den Kern baut und
-testet **think**.
+`clippy`/`rustfmt` und `libasound2-dev`, 4 Kerne und 30 GB RAM. Seit dem
+AppImage-Bau (#17, 2026-12-02) stehen dort auch die Tauri-`-dev`-Pakete
+(`libwebkit2gtk-4.1-dev` 2.52.6, `libgtk-3-dev`, `librsvg2-dev`,
+`libayatana-appindicator3-dev`) sowie `patchelf`, `libfuse2t64`,
+`appimagetool` und linuxdeploy in `~/.local/bin` — Schale, Kern **und**
+AppImage werden seither auf think gebaut; claw bleibt der zweite
+baufähige Host.
 
 ## Commits und Issues
 

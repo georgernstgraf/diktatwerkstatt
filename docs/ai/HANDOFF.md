@@ -55,7 +55,9 @@ enge Stelle**, Workspace-Builds laufen mit `-j 2`, nicht parallel.
 Provisioniert sind **claw** (Kern und Schale, headless, kein Display) und seit
 2026-11-21 **elite** (Rust 1.100.0 mit `clippy`/`rustfmt`, `libasound2-dev`; ohne
 Tauri-`-dev`-Pakete). **dell** bleibt der Desktop-Prüfstand für echte Hotkeys,
-Tray und AppImage; **think** hat keine Rust-Toolchain.
+Tray und AppImage; **think** ist seit #20 der Kern-Bauplatz und seit dem
+AppImage-Bau (#17, 2026-12-02) mit den Tauri-`-dev`-Paketen vollständig
+baufähig.
 
 ## ✅ Erledigt — Schritt 5a: #4 Domänenkern (2026-11-21, auf think)
 
