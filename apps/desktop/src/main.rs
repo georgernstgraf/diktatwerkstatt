@@ -17,10 +17,12 @@ mod clipboard;
 mod config;
 mod environment;
 mod hotkeys;
+mod ipc;
 mod register;
 mod runtime;
 mod secrets;
 mod tray;
+mod workbench;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
@@ -145,14 +147,32 @@ fn main() {
             // ist der Weg — der zweite Prozess beendet sich selbst).
             tray::show_workbench(app);
         }))
+        .invoke_handler(tauri::generate_handler![
+            ipc::start_daten,
+            ipc::lese_diktat,
+            ipc::korrigiere_rohtext,
+            ipc::setze_poliert,
+            ipc::verlasse_ansicht,
+            ipc::kopiere_ansicht,
+            ipc::neues_diktat,
+            ipc::anhaengen,
+            ipc::prompt_anwenden,
+            ipc::prompt_anlegen,
+            ipc::prompt_aendern,
+            ipc::prompt_loeschen,
+            ipc::auswahl_setzen,
+        ])
         .manage(tray::TrayState::empty())
         .manage(OwnXid(own_xid.clone()))
+        .manage(ipc::UiKanal(events.clone()))
         .setup(move |app| {
             let handle = app.handle().clone();
 
             // Das Fenster existiert, startet versteckt — kein
-            // Taskleisten-Eintrag; Effekt OpenWindow zeigt es.
-            tauri::WebviewWindowBuilder::new(
+            // Taskleisten-Eintrag; Effekt OpenWindow zeigt es. Das Frontend
+            // lädt seinen Stand beim App-Start und hält ihn über Ereignisse
+            // aktuell (das Fenster ist dann beim Öffnen sofort fertig).
+            let window = tauri::WebviewWindowBuilder::new(
                 app,
                 "workbench",
                 WebviewUrl::App("index.html".into()),
@@ -160,6 +180,27 @@ fn main() {
             .title(app_id::APP_NAME)
             .visible(false)
             .build()?;
+
+            // Fensterschließen ist ein **Liefer-Auslöser** („wer bearbeitet,
+            // liefert", DECISIONS 2026-12-02) — und die Workbench versteckt
+            // sich, statt zu sterben: die App ist eine Tray-App, „Beenden"
+            // wohnt im Tray-Menü. Das Frontend entscheidet über die
+            // Lieferung (nur es kennt den Bearbeitungsstand) und versteckt
+            // sich dann selbst.
+            {
+                let handle_fuer_schliessen = handle.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        use tauri::Emitter;
+                        if let Err(error) =
+                            handle_fuer_schliessen.emit_to("workbench", "workbench:schliessen", ())
+                        {
+                            log::error!("Schliessen-Ereignis nicht sendbar: {error}");
+                        }
+                    }
+                });
+            }
 
             tray::build(&handle)?;
             log::info!(

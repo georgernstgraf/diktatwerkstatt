@@ -20,10 +20,11 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use diktatwerkstatt_core::{
-    Capabilities, Committed, Effect, Engine, EngineConfig, Event, InsertPolicy, LlmClient,
-    LlmConfig, LlmPolisher, PolishPrompts, State, Store, SttClient, SttConfig, SttTranscriber,
-    WindowToken, WorkingDir,
+    Capabilities, Committed, DiktatId, Effect, Engine, EngineConfig, Event, InsertPolicy,
+    LlmClient, LlmConfig, LlmPolisher, PolishPrompts, State, Store, SttClient, SttConfig,
+    SttTranscriber, Transcribe, WindowToken, WorkingDir,
 };
+use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::app_id::TECH_NAME;
@@ -33,7 +34,11 @@ use crate::config::Config;
 use crate::hotkeys::x11::insert_paste;
 use crate::hotkeys::{Hotkey, ShellEvent, workbench_token};
 use crate::secrets::KeyringSecretStore;
+use crate::workbench::{self, Antwort, Meldung, UiCommand};
 use crate::{environment, tray};
+
+/// Das Label des Workbench-Fensters — Ziel aller Ereignisse.
+const FENSTER: &str = "workbench";
 
 /// Was der Arbeiter-Thread zum Start braucht.
 pub struct Startup {
@@ -68,11 +73,24 @@ fn run(app: AppHandle, startup: Startup, inbox: Receiver<ShellEvent>) -> Result<
     std::fs::create_dir_all(&audio_root)?;
 
     // Die Dienste: STT und LLM aus der Konfiguration, Schluessel aus dem
-    // Secret Service — niemals aus Dateien.
+    // Secret Service — niemals aus Dateien. Der Transkriber wird
+    // eingepackt: jede **fertige** Fragment-Transkription geht nebenbei an
+    // den Faden und von dort ans Fenster — so wächst der Rohtext-Reiter
+    // mit, auch bei verborgenem Fenster (#7, Baustein 2).
     let stt = SttClient::new(stt_config(&startup.config));
-    let llm = LlmClient::new(llm_config(&startup.config));
-    let transcriber = SttTranscriber::new(stt, Box::new(KeyringSecretStore));
-    let polisher = LlmPolisher::new(llm, Box::new(KeyringSecretStore));
+    let (fragment_tx, fragment_rx) = std::sync::mpsc::channel::<FragmentMeldung>();
+    let transcriber = MeldenderTranskriber::new(
+        SttTranscriber::new(stt, Box::new(KeyringSecretStore)),
+        fragment_tx,
+    );
+    // Fuer „Prompt anwenden" (der Workbench-Weg): eine zweite Instanz
+    // desselben Polierers. Sie ist zustandslos je Aufruf (der Kern liest
+    // den Schluessel pro Aufruf) — die Instanz der Engine bleibt
+    // unberuehrt, keine neue Kern-API (Work-Order #7).
+    let polisher = LlmPolisher::new(
+        LlmClient::new(llm_config(&startup.config)),
+        Box::new(KeyringSecretStore),
+    );
 
     let store = Store::open(startup.data_dir.join("diktate.sqlite"))?;
     // Unter X11 bekommt die Engine den Sentinel des eigenen Fensters —
@@ -88,21 +106,28 @@ fn run(app: AppHandle, startup: Startup, inbox: Receiver<ShellEvent>) -> Result<
                 audio_root,
                 fifo_limit: startup.config.fifo_limit,
                 // „Diktieren poliert" ohne Auswahl verweigert der Kern mit
-                // PromptChoiceMissing — die Auswahl baut Welle 4 (Workbench).
+                // PromptChoiceMissing — die Auswahl setzt die Workbench (#7).
                 polish: None::<PolishPrompts>,
             },
             store,
             Box::new(transcriber),
-            Box::new(polisher),
+            Box::new(LlmPolisher::new(
+                LlmClient::new(llm_config(&startup.config)),
+                Box::new(KeyringSecretStore),
+            )),
         ),
         app,
         events: startup.events,
         insert_allowed: startup.capabilities.insert_keystroke
             == diktatwerkstatt_core::InsertKeystroke::Yes,
+        workbench: workbench::Workbench::new(startup.config.fifo_limit),
+        polisher,
         recorder: None,
         downsampler: None,
         worker: None,
         committed: None,
+        fragmente: Some(fragment_rx),
+        aufnahme_id: None,
     };
 
     // Wiederaufnahme beim Start: offene Arbeitsverzeichnisse fertig
@@ -127,6 +152,7 @@ fn run(app: AppHandle, startup: Startup, inbox: Receiver<ShellEvent>) -> Result<
             }
             Ok(ShellEvent::Audio(frames)) => runtime.audio(frames),
             Ok(ShellEvent::AudioFailed) => runtime.audio_failed(),
+            Ok(ShellEvent::Ui(command, kanal)) => runtime.ui(command, kanal),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => {
                 log::info!("Alle Ereignis-Quellen weg — Arbeiter-Thread endet");
@@ -134,8 +160,10 @@ fn run(app: AppHandle, startup: Startup, inbox: Receiver<ShellEvent>) -> Result<
             }
         }
         // Mitlaufende Fragmente: was der Worker committet hat, geht sofort
-        // an den Kern.
+        // an den Kern — und was der Kern transkribiert hat, sofort ans
+        // Fenster.
         runtime.drain_committed();
+        runtime.drain_fragments();
     }
 }
 
@@ -157,6 +185,24 @@ fn llm_config(config: &Config) -> LlmConfig {
     built
 }
 
+/// Ein Diktat als Ereignis-Nutzlast: Kennung des Starts.
+#[derive(Serialize)]
+struct IdPayload {
+    id: DiktatId,
+}
+
+/// Zustandsleiste: der Tray-Zustand als Frontend-Wort.
+#[derive(Serialize)]
+struct ZustandPayload {
+    zustand: &'static str,
+}
+
+/// Fehlerhinweis des Kerns — Nummern und Ursachen, nie Diktattext.
+#[derive(Serialize)]
+struct FehlerPayload {
+    meldung: String,
+}
+
 /// Der Zustand des Arbeiter-Threads.
 struct Runtime {
     engine: Engine,
@@ -165,10 +211,60 @@ struct Runtime {
     events: std::sync::mpsc::Sender<ShellEvent>,
     /// Einfügen erlauben (aus dem Fähigkeitssatz — unter Wayland nie).
     insert_allowed: bool,
+    /// Der UI-Zustand des Fensters: Prompt-Auswahl, FIFO-Größe,
+    /// letzter Tray-Zustand (#7).
+    workbench: workbench::Workbench,
+    /// Politur für „Prompt anwenden" — die Instanz der Engine bleibt
+    /// unberuehrt.
+    polisher: LlmPolisher,
     recorder: Option<Recorder>,
     downsampler: Option<Downsampler>,
     worker: Option<diktatwerkstatt_core::Worker>,
     committed: Option<Receiver<Committed>>,
+    /// Fertige Fragment-Transkriptionen für das mitwachsende Fenster.
+    fragmente: Option<Receiver<FragmentMeldung>>,
+    /// Das live verfolgte Diktat — fuer den autoritativen Stand am Abschluss.
+    aufnahme_id: Option<DiktatId>,
+}
+
+/// Eine fertige Fragment-Transkription fürs Fenster: Nummer fuer die
+/// Zustandsleiste („Transkribiere Fragment 3", keine Textinhalte), Text
+/// fuer das Mitwachsen des Rohtext-Reiters. Wird nie geloggt.
+#[derive(Debug, Serialize)]
+struct FragmentMeldung {
+    nummer: u32,
+    text: String,
+}
+
+/// Wickelt den echten Transkriber: nach jedem fertigen Fragment geht sein
+/// Text nebenbei an den Faden, der ihn ans Fenster schickt — der Rohtext
+/// wächst mit (Baustein 2). Best effort: ist der Kanal zu, transkribiert
+/// der Kern trotzdem weiter; das Fenster verpasst dann nur Mitwachs.
+struct MeldenderTranskriber<T: Transcribe> {
+    inner: T,
+    meldungen: std::sync::mpsc::Sender<FragmentMeldung>,
+}
+
+impl<T: Transcribe> MeldenderTranskriber<T> {
+    fn new(inner: T, meldungen: std::sync::mpsc::Sender<FragmentMeldung>) -> Self {
+        Self { inner, meldungen }
+    }
+}
+
+impl<T: Transcribe> Transcribe for MeldenderTranskriber<T> {
+    fn transcribe_fragment(
+        &mut self,
+        dir: &WorkingDir,
+        number: u32,
+        stitched: bool,
+    ) -> diktatwerkstatt_core::Result<String> {
+        let text = self.inner.transcribe_fragment(dir, number, stitched)?;
+        let _ = self.meldungen.send(FragmentMeldung {
+            nummer: number,
+            text: text.clone(),
+        });
+        Ok(text)
+    }
 }
 
 impl Runtime {
@@ -194,14 +290,62 @@ impl Runtime {
         }
     }
 
-    /// Der eine Fehlerhinweis: Tray FEHLER plus Fenster (die Meldung selbst
-    /// zeigt Welle 4; bis dahin steht sie im Log und als Tooltip an).
+    /// Ein Befehl des Fensters (#7): die Logik wohnt in `workbench`, die
+    /// Effekte (Zwischenablage) führt hier aus, wer alle ausfuehrt —
+    /// Einfügen entsteht daraus nie.
+    fn ui(&mut self, command: UiCommand, kanal: std::sync::mpsc::Sender<Result<Antwort, Meldung>>) {
+        let (ergebnis, effects) = workbench::fuehre_aus(
+            &mut self.workbench,
+            &mut self.engine,
+            &mut self.polisher,
+            command,
+        );
+        self.execute(effects);
+        let _ = kanal.send(ergebnis);
+    }
+
+    /// Holt alle fertigen Fragment-Meldungen ab und schickt sie ans
+    /// Fenster — auch bei verborgenem Fenster (das Frontend haelt nach).
+    fn drain_fragments(&mut self) {
+        while let Some(meldung) = self
+            .fragmente
+            .as_ref()
+            .and_then(|kanal| kanal.try_recv().ok())
+        {
+            self.emit("workbench:fragment", &meldung);
+        }
+    }
+
+    /// Schickt ein Ereignis ans Workbench-Fenster. Effektinhalte sind
+    /// Mandantendaten — sie gehen ins Fenster und nirgends sonst.
+    fn emit<S: Serialize + Clone>(&self, name: &str, payload: S) {
+        use tauri::Emitter;
+        if let Err(error) = self.app.emit_to(FENSTER, name, payload) {
+            log::error!("Ereignis {name} nicht sendbar: {error}");
+        }
+    }
+
+    /// Der eine Fehlerhinweis: Tray FEHLER plus Fenster (die Meldung zeigt
+    /// die Zustandsleiste des Fensters; im Log steht sie zusaetzlich).
     fn failure_hint(&mut self) {
         tray::set_state(&self.app, State::Fehler, false);
+        self.workbench.beobachte_zustand(State::Fehler);
+        self.emit(
+            "workbench:zustand",
+            &ZustandPayload {
+                zustand: workbench::zustand_text(State::Fehler),
+            },
+        );
+        let meldung = self
+            .engine
+            .last_error()
+            .unwrap_or("Unbekannter Fehler — siehe Protokoll")
+            .to_owned();
+        // Der Fehlerhinweis des Kerns nennt Nummern und Ursachen, nie
+        // Diktattext.
+        log::error!("Letzter Kern-Fehler: {meldung}");
+        self.emit("workbench:fehler", &FehlerPayload { meldung });
         tray::show_workbench(&self.app);
-        if let Some(error) = self.engine.last_error() {
-            log::error!("Letzter Kern-Fehler: {error}");
-        }
     }
 
     /// Neue Mono-Frames: durch die Kette, in den Worker.
@@ -307,6 +451,23 @@ impl Runtime {
                 }
                 Effect::SetTray { state, blink } => {
                     tray::set_state(&self.app, state, blink);
+                    // Die Zustandsleiste des Fensters haelt mit dem Tray mit.
+                    self.workbench.beobachte_zustand(state);
+                    self.emit(
+                        "workbench:zustand",
+                        &ZustandPayload {
+                            zustand: workbench::zustand_text(state),
+                        },
+                    );
+                    // Der Abschluss eines live verfolgten Diktats: der
+                    // autoritative Stand (Rohtext, Politur, FIFO) geht ans
+                    // Fenster — jede Abweichung vom Mitwachsen heilt hier.
+                    if matches!(state, State::Ready | State::Polished)
+                        && let Some(id) = self.aufnahme_id.take()
+                        && let Ok(diktat) = self.engine.store().get(id)
+                    {
+                        self.emit("workbench:fertig", &workbench::DiktatDaten::of(&diktat));
+                    }
                 }
                 Effect::OpenWindow => tray::show_workbench(&self.app),
             }
@@ -319,15 +480,25 @@ impl Runtime {
         // Das juengste offene Diktat ist das frisch begonnene (begin_dictation
         // hat audio_dir gesetzt). Scheitert das Geraet, bleibt das Diktat
         // offen — beim naechsten Start wird es wiederaufgenommen.
-        let audio_dir = self
+        let neuestes = self
             .engine
             .store()
             .open_dictations()
             .ok()
-            .and_then(|open| open.into_iter().max_by_key(|diktat| diktat.id))
-            .and_then(|diktat| diktat.audio_dir);
-        let Some(audio_dir) = audio_dir else {
+            .and_then(|open| open.into_iter().max_by_key(|diktat| diktat.id));
+        let Some(diktat) = neuestes else {
             log::error!("Kein offenes Diktat fuer die Aufnahme — Kern und Schale sind auseinander");
+            self.failure_hint();
+            return;
+        };
+        self.aufnahme_id = Some(diktat.id);
+        // Das Fenster folgt dem neuen Diktat — der Rohtext-Reiter wächst
+        // mit, auch solange das Fenster zu ist (Baustein 2).
+        self.emit("workbench:aufnahme", &IdPayload { id: diktat.id });
+        let Some(audio_dir) = diktat.audio_dir else {
+            log::error!(
+                "Offenes Diktat ohne Arbeitsverzeichnis — die Store-Wahrheit ist gebrochen"
+            );
             self.failure_hint();
             return;
         };
@@ -379,5 +550,55 @@ impl Runtime {
         self.finish_worker();
         // Der Vertrag: jetzt kommt kein Fragment mehr.
         self.core(Event::AudioComplete);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Der Stumm-Transkriber: liefert einen festen Text, liest nichts.
+    struct StummTranskriber;
+
+    impl Transcribe for StummTranskriber {
+        fn transcribe_fragment(
+            &mut self,
+            _dir: &WorkingDir,
+            _nummer: u32,
+            _genaeht: bool,
+        ) -> diktatwerkstatt_core::Result<String> {
+            Ok("Fragmenttext".to_owned())
+        }
+    }
+
+    /// Jedes fertige Fragment geht nebenbei an den Faden — Nummer und Text.
+    #[test]
+    fn meldender_transkriber_meldet_jedes_fertige_fragment() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut transkriber = MeldenderTranskriber::new(StummTranskriber, tx);
+        let dir = WorkingDir::new("/dev/nicht-vorhanden");
+
+        let text = transkriber
+            .transcribe_fragment(&dir, 3, false)
+            .expect("Text");
+        assert_eq!(text, "Fragmenttext");
+        let meldung = rx.recv().expect("Meldung");
+        assert_eq!(meldung.nummer, 3);
+        assert_eq!(meldung.text, "Fragmenttext");
+    }
+
+    /// Ist der Kanal zu, transkribiert der Kern trotzdem weiter — das
+    /// Mitwachsen ist Hoffnung, kein Muss.
+    #[test]
+    fn meldender_transkriber_transkribiert_ohne_empfaenger_weiter() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        drop(rx);
+        let mut transkriber = MeldenderTranskriber::new(StummTranskriber, tx);
+        let dir = WorkingDir::new("/dev/nicht-vorhanden");
+
+        let text = transkriber
+            .transcribe_fragment(&dir, 1, false)
+            .expect("trotz totem Kanal");
+        assert_eq!(text, "Fragmenttext");
     }
 }

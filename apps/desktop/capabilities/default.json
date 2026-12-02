@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "workbench",
+  "description": "Das Workbench-Fenster: Reiter, Prompts, FIFO, Lieferknopf (#7).",
+  "windows": ["workbench"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "allow-start-daten",
+    "allow-lese-diktat",
+    "allow-korrigiere-rohtext",
+    "allow-setze-poliert",
+    "allow-verlasse-ansicht",
+    "allow-kopiere-ansicht",
+    "allow-neues-diktat",
+    "allow-anhaengen",
+    "allow-prompt-anwenden",
+    "allow-prompt-anlegen",
+    "allow-prompt-aendern",
+    "allow-prompt-loeschen",
+    "allow-auswahl-setzen"
+  ]
+}

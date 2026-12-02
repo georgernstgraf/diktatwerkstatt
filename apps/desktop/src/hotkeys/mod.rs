@@ -41,6 +41,13 @@ pub enum ShellEvent {
     /// Das Aufnahmegerät ist weggebrochen (Gerätewechsel/-verlust, gemessen
     /// an der Windows-Falle: der Stream überlebt nicht).
     AudioFailed,
+    /// Ein Befehl des Fensters (#7) plus der Kanal für die Antwort — der
+    /// Arbeiter-Thread führt ihn gegen die Engine aus, die IPC-Schicht
+    /// wartet (async, blockiert nie die GTK-Schleife).
+    Ui(
+        crate::workbench::UiCommand,
+        std::sync::mpsc::Sender<crate::workbench::UiErgebnis>,
+    ),
 }
 
 /// Das Fenster-Token der Workbench — ein Sentinel, den **nur die Schale**

@@ -11,3 +11,5 @@ src-tauri/gen/
 
 # Tauri-Codegen (Schema-Kopien, lokal erzeugt)
 gen/
+# Tauri-ACL: automatisch erzeugte Command-Permissions (build.rs regeneriert sie)
+apps/desktop/permissions/
