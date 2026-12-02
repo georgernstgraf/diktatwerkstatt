@@ -11,7 +11,8 @@ status: stable
 
 Arbeitsverzeichnis: `~/repos/georgernstgraf/diktatwerkstatt`
 Repository: https://github.com/georgernstgraf/diktatwerkstatt
-Stand: **der Kern steht (#4, #5, #10), die Schalen fehlen.** Branch `main`. Beschlossen
+Stand: **der Kern steht, die Linux-Schale steht (#14, Live-Abnahme offen), die
+Workbench steht (#7, Live-Abnahme offen).** Branch `main`. Beschlossen
 sind **drei Ziele** (Windows, Linux, macOS) mit einem geteilten Kern und drei
 dünnen Plattformschalen, **kein globaler Tastenhook** und **keine Plattformweiche
 im Kern** — die Beschlusslage steht als E1–E10 in `DECISIONS.md`. Gebaut wird
@@ -272,14 +273,13 @@ Die Plattformschalen entstehen nach den Spikes: **#14 Linux**, **#15 macOS**,
 
 ## Offene Entscheidungen
 
-- **Auslöser der Lieferung beim Bearbeiten.** Die Regel ist entschieden
-  (beide Reiter editierbar, Verlassen liefert bedingungslos; `DOMAIN.md`,
-  Abschnitt „Ablauf: Bearbeiten und Liefern", und `DECISIONS.md` vom
-  2026-11-19). Offen ist nur das **Ereignis** auf dem Desktop, der keinen
-  Edit-Modus kennt: Fokusverlust, Fensterschließen oder ein Knopf. Betrifft
-  #7 (Workbench) und die Abnahmekriterien von #8 (Lieferung). Mit dem Knopf
-  **In die Zwischenablage** (2026-11-19) ist ein falsch geratener Auslöser nicht
-  mehr blockierend: der Nutzer kann jederzeit selbst liefern.
+- **Auslöser der Lieferung beim Bearbeiten — entschieden (2026-12-02).**
+  Die Regel steht seit dem 2026-11-19 (beide Reiter editierbar, Verlassen
+  liefert bedingungslos); das **Ereignis** ist jetzt gesetzt:
+  **Reiterwechsel, Diktatwechsel in der FIFO-Liste, Fensterschließen**
+  (`DECISIONS.md` 2026-12-02; Fokusverlust verworfen, reiner Knopfzwang
+  verworfen). Umgesetzt in `apps/desktop` (#7); der Knopf
+  **In die Zwischenablage** bleibt der zweite Weg.
 - **Hotkey-Mechanik — entfällt.** Der alte Eintrag lautete: „Leertaste/Enter mit
   eigenem Hook (dann bleiben der Hook-Block in #1 und das Abnahmekriterium
   „Space im Pausenzustand" in #8) oder ein dritter Hotkey für Pause/Fortsetzen

@@ -282,10 +282,10 @@ Beide Reiter sind editierbar. Das Bearbeiten folgt diesen Regeln:
   Reiter und `polished_text` in einem Zug, sobald die Antwort da ist — wie beim
   Abschluss.
 
-Der Auslöser von „verlassen" ist auf dem Desktop offen (Fokusverlust,
-Fensterschließen oder ein Knopf, siehe `HANDOFF.md`); auf Android ist es die
-geschlossene Tastatur. Die Lieferregel gilt unabhängig davon, nur ihr Ereignis
-fehlt noch.
+Der Auslöser von „verlassen" steht seit dem 2026-12-02 fest
+(`DECISIONS.md`): **Reiterwechsel, Diktatwechsel in der FIFO-Liste,
+Fensterschließen** — Fokusverlust ist bewusst keiner. Auf Android ist es die
+geschlossene Tastatur.
 
 Scheitert das Schreiben, weil eine andere Anwendung die Zwischenablage hält,
 bleibt der Text im Fenster und der Fehler wird dort gemeldet — kein stiller

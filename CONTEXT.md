@@ -39,6 +39,7 @@ trägt ihn hier ein.
 | **Zwischenablage** | Die **Systemzwischenablage** des jeweiligen Ziels — unter Windows, Linux und macOS die eigene. Sie ist die einzige Schnittstelle zur Zielanwendung. |
 | **Fast Path** | Hotkey → Audio → Fragmente → STT → rohes Transkript. Läuft ohne Webview und ohne JavaScript. |
 | **Bearbeiten** | Manuelle Änderung eines Transkripts in der Workbench — roh oder poliert. Ein Rohtext-Edit verwirft das Polierte. Wer eine Ansicht bearbeitet hat, **liefert** sie beim Verlassen; maßgeblich ist die zuletzt bearbeitete Ansicht. |
+| **Verlassen** | Die drei Liefer-Auslöser der Workbench: **Reiterwechsel**, **Diktatwechsel** in der FIFO-Liste, **Fensterschließen** (das Fenster versteckt sich dabei). Fokusverlust ist bewusst keiner (DECISIONS 2026-12-02). |
 | **Workbench** | Das Fenster: Reiter „rohes Transkript" und „poliertes Transkript" — **beide editierbar** —, Prompt-Auswahl, **Prompt anwenden**, Knopf **In die Zwischenablage**. Ist es fokussiert, ist es der **Diktierplatz**. |
 | **Tray-Zustand** | Einer von `IDLE`, `RECORDING`, `PAUSED`, `TRANSCRIBING`, `POLISHING`, `READY`, `POLISHED`, `FEHLER`. |
 

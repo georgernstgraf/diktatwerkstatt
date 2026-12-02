@@ -21,11 +21,15 @@ status: stable
 | `crates/core/src/capabilities.rs`, `engine.rs` | **Fast Path aus #8** (2026-12-02): `capabilities.rs` — die Fähigkeitsleiter als Datentypen (`Capabilities` mit `global_hotkey` bis `audio_host`, E2) und die Degradationsregel (`InsertPolicy::effective`: `same_window` ohne `foreground_window` ⇒ `never`, nie `always`); `engine.rs` — die Zustände `IDLE, RECORDING, PAUSED, TRANSCRIBING, POLISHING, READY, POLISHED, FEHLER` (ein Fehlerzustand), Ereignisse (`DictateRaw`/`DictatePolished` als Umschalter, `TogglePause` nur in Aufnahme/Pause, `FragmentCommitted`, `AudioComplete`) und Effekte als Daten (`Effect`), eine **reine** Zustandsmaschine ohne I/O; die `Engine` orchestriert `Store` (`begin_dictation`, `finish_transcription`, `set_polished`), `Transcribe`/`Polish`-Traits (Adapter für die ureq-Clients: `SttTranscriber` mit Speicher-Vorfragment, `LlmPolisher`) und die Einfüge-Politik über opake `WindowToken` (nie ins eigene Fenster, auch bei `always`; Degradation; höchstens ein Einfügen pro Abschluss, nie bei „Prompt anwenden"); Lieferung genau **einmal** beim Abschluss (Rohtext als einzelnes maskiertes `<p>`, poliert über `deliver`, Rohtext-Rückfall bei Politur- oder Lieferfehler, Stille liefert nichts), Wiederaufnahme über `Store::open_dictations`/`resume` (Naht kahl, fügt nie ein); `Error::PromptChoiceMissing` verweigert „diktieren poliert" ohne Auswahl |
 | `crates/core/tests/fastpath.rs` | 17 Tests mit Fakes (kein Fenster, kein Netz, kein Tray): volles Diktat ohne Fenster (genau ein `WriteClipboard`, Tray-Endzustand, Zwischenablage vorher unberührt), Wayland/X11-Fähigkeitensätze, Degradation `same_window → never`, eigenes Fenster nie auch bei `always`, polierte Nutzlast aus `deliver` mit eingefügtem Abschluss, Politurfehler/Unlieferbarkeit ⇒ Rohtext-Rückfall, Stille ohne Lieferung, Pause nur in Aufnahme/Pause, beide Hotkeys beenden (Modus bleibt), Promptwahl-Verweigerung, STT-Fehler hält Diktat offen (Neustart holt nach), Wiederaufnahme mit/ohne Verzeichnis, Rohtext-Edit verwirft Politur |
 | `crates/core/src/audio/` | **DSP-Kern aus #5**: `pcm.rs` (Hochpass 80 Hz mit `i16`-Quantisierung, Rahmenpegel, Upload-Konditionierung, WAV), `silence.rs` (Q, Achse `0,65·M + 100`, Flächenzentroid, Zwangsschnitt), `seam.rs` (Q-Gate, Pre-roll, Prompt ≤ 96 Zeichen, Echo-Trim ≤ 8 Token, Überlappung), `fragmenter.rs` (Slice 21 s, Suchfenster 6,3 s, Spool, `NNN.wav`, Worker) |
-| `crates/core/tests/invarianten.rs` | 15 Tests: einer je Invariante, dazu die halb geschriebene `.txt`, die leere `.txt`, die 999-Grenze, die Wiederaufnahme, die Prompt-Bibliothek |
+| `crates/core/tests/invarianten.rs` | 17 Tests: einer je Invariante, dazu die halb geschriebene `.txt`, die leere `.txt`, die 999-Grenze, die Wiederaufnahme, die Prompt-Bibliothek und das Diktat aus der Zwischenablage (abgeschlossen geboren, FIFO-Räumung) |
 | `crates/core/tests/audio.rs` | 26 Tests: die exakten Kotlin-Schnittwerte („bist"-Regression, Frikativ-Ausschluss, 25-Hz-Brummen, Flüsterregime, Verstärkungsinvarianz, Raumwechsel), Hochpass/Rahmenpegel, Upload-Konditionierung, WAV-Rundlauf |
 | `crates/core/tests/naht.rs` | 28 Tests: Prompt-Carry-over, Echo-Trim (inkl. Fehlgriff-Toleranz), Token-Überlappung, Policy-Grenzen (`Q == quality_min` bleibt kahl), Pre-roll/Upload |
 | `crates/core/tests/fragmentierung.rs` | 19 Tests: Slice/Suchfenster, Lückenlosigkeit aus den Dateien, genau N Dateien, Pause im Fenster, früher Dip unsichtbar, Rest ganz, Q-Gate und Policies, Flüsterregime, 999-Grenze sticky, Spool-Trim, Worker (Byte-Exaktheit, Schreibfehler) |
 | `crates/core/tests/lieferung.rs` | 22 Tests: die neun Fälle aus #10 (Umlaute byte-gleich, `h1`–`h6`, `ul`/`li`, `strong`, geordnete Liste als Text, typisierte Fehler, leere Nutzlast, kein abschließender Umbruch, kein Umschlag), dazu Grenzen des Parsers (Zeile im Fehler, offenes Fett, `-5` kein Marker, CRLF, Maskierung, `[1]` bleibt Text) |
+| `apps/desktop` | **Linux-Schale aus #14** (steht seit 2026-12-02): Fähigkeitserkennung + `--dry-run`, GTK-Zwischenablage (drei Ziele, Marker ist Hoffnung, E5), Tray/SNI mit Icon je Zustand, Wayland-Hotkeys über das GlobalShortcuts-Portal, X11-Rückfallkanal, cpal-Audio mit rubato-Kette, Selbstregistrierung (E7), keyring; **Live-Abnahme ausstehend** |
+| `apps/desktop/src/workbench.rs` | **Workbench-Logik aus #7** (2026-12-02): die Fenster-Befehle als reine Logik gegen Engine/Store — Start/`Diktat`/`KorrigiereRohtext`/`SetzePoliert`/`VerlasseAnsicht`/`KopiereAnsicht`/`NeuesDiktat`/`Anhaengen`/`PromptAnwenden`/Prompt-CRUD/`AuswahlSetzen` — hardwarefrei getestet (temp-Store + Fake-Politur, 21 Tests); „Prompt anwenden" über eine eigene `LlmPolisher`-Instanz der Schale (keine neue Kern-API); Prompt-Auswahl hält IDs, räumt beim Löschen/Artwechsel auf und betankt die Engine |
+| `apps/desktop/src/ipc.rs`, `hotkeys/mod.rs`, `runtime.rs`, `capabilities/default.json`, `build.rs` | **IPC-Verdrahtung aus #7**: Tauri-Commands (marshallen nur, `spawn_blocking`-Antworten), `ShellEvent::Ui`, der Arbeiter-Thread führt die Befehle aus und behält Tray-Zustand (`workbench:zustand`) und Aufnahme-Verfolgung; `MeldenderTranskriber` meldet jede fertige Fragment-Transkription (mitwachsender Rohtext, 2 Tests); Tauris ACL über `AppManifest::commands` + Capability-Datei |
+| `apps/desktop/ui/index.html` | **Frontend aus #7** (plain HTML/CSS/JS, kein Build-Step, `withGlobalTauri`): zwei editierbare Reiter, FIFO-Liste, Prompt-Bibliothek mit CRUD und zwei Auswahlfeldern, „Prompt anwenden", „Neues Diktat aus der Zwischenablage", „Anhängen", Knopf „In die Zwischenablage", Zustandsleiste; Lieferung bei Reiterwechsel, Diktatwechsel und Fensterschließen (Fokusverlust bewusst keiner) |
 | `README.md` | Beschreibung, Abgrenzung, Architekturbild, Lizenz — drei Ziele, ein Kern |
 | `CONTEXT.md` | Vokabular inkl. **Plattformschale**, **Fähigkeitsleiter**, **Diktierplatz**, bewusster Abgrenzungen und Zustandsübergängen |
 | `docs/ai/DOMAIN.md` | zwei Tabellen, zehn Invarianten, **Fähigkeitsleiter**, Abläufe, Arbeitsverzeichnis, Lieferformate je Plattform, Fehlerfälle |
@@ -41,13 +45,14 @@ status: stable
 
 ## Existiert nicht
 
-- Kein `apps/` — keine Plattformschale, keine Workbench, kein Tray, keine
-  Zwischenablage. **Kein Audio-Gerät**: die Aufnahme (cpal) gehört zur Schale;
-  die DSP-Seite dahinter steht seit #5 (`crates/core/src/audio/`). Der Kern ist
-  da, die Schalen fehlen.
+- Keine Windows- und keine macOS-Schale (#16/#15 — die Spikes #1/#13: #1 ist
+  gemessen und geschlossen, #13 steht aus). Die Linux-Schale (#14) und die
+  Workbench (#7) stehen implementiert, ihre **Live-Abnahme** (end-to-end in
+  echter Sitzung) steht aus.
+- Keine Paketierung (#9, AppImage/`.deb` nach E7).
 - Keine CI: die drei `cargo`-Befehle laufen von Hand, vor jedem Commit.
-- Keine Windows-VM auf think: qemu, libvirt, OVMF und swtpm sind installiert,
-  es ist aber noch kein Gast definiert.
+- Kein Windows-VM-Gast auf think: qemu, libvirt, OVMF und swtpm sind
+  installiert, es ist aber noch kein Gast definiert.
 - Kein Netz im Kern: `rusqlite` ist gebündelt, `cargo test` braucht nach dem
   ersten Bau weder Netz noch Hardware noch eine laufende App.
 
@@ -63,10 +68,11 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-Grün heißt hier: die 142 Testergebnisse laufen durch — 15 Invarianten, 26 DSP, 28
-Naht, 19 Fragmentierung, 22 Lieferung, 31 STT/LLM und ein Doctest —, ohne App,
-ohne Netz, ohne
-Audio-Hardware. Ein Test zählt nur, wenn er die Aussage bricht: am 2026-11-21
+Grün heißt hier: die **224 Testergebnisse und ein Doctest** laufen durch —
+17 Invarianten, 26 DSP, 28 Naht, 19 Fragmentierung, 22 Lieferung, 31 STT/LLM
+und 64 Schalen-Tests (41 Schale aus #14, 21 Workbench-Logik aus #7, 2
+mitwachsender Transkriber) —, ohne App, ohne Netz, ohne Audio-Hardware. Ein
+Test zählt nur, wenn er die Aussage bricht: am 2026-11-21
 gegengeprüft an drei Invarianten (Append-Sperre, Lückenprüfung, Reihenfolge im
 Abschluss), an zwei DSP-Eigenschaften (Suchfenster ignoriert ⇒ vier
 Fragmentierungstests rot; Q-Gate auf „immer" ⇒ drei Nahttests rot) und an drei
@@ -74,7 +80,11 @@ Konverter-Regeln (geordnete Liste als `<ol>` ⇒ zwei Tests rot; kursiv
 durchgereicht ⇒ ein Test rot; kein `&`-Escaping ⇒ ein Test rot); am 2026-12-02
 an drei Client-Regeln (Prompt-Fallback entfernt ⇒ ein Test rot; `trim_echo` aus
 der Naht-Verdrahtung entfernt ⇒ ein Test rot; `words[]`-Rekonstruktion durch
-das `text`-Feld ersetzt ⇒ ein Test rot, sieben Mitzeuginnen).
+das `text`-Feld ersetzt ⇒ ein Test rot, sieben Mitzeuginnen) und an drei
+Workbench-Regeln (Verlassen-Lieferung entfernt ⇒ ein Test rot;
+`deliver`-Validierung beim polierten Kopierknopf umgangen ⇒ ein Test rot;
+Prompt-Löschen ohne Auswahl-Aufräum ⇒ ein Test rot — die Engine hätte
+weiterhin mit dem Geistertext politiert).
 
 Daneben bleibt die Dokumentenkonsistenz: `CONTEXT.md` ist die Quelle der Begriffe,
 `DOMAIN.md` die Quelle der Invarianten; wer einen Begriff ändert, ändert ihn
@@ -86,14 +96,12 @@ Wayland, einer mit `{ja, ja}` ist X11 oder Windows.
 
 ## Nächster Schritt
 
-**#7 Workbench**, danach #8 Fast Path. Der STT-/LLM-Client (#6) steht seit
-2026-12-02 und verdrahtet die Naht-Bausteine aus #5 — `Committed::stitched`
-entscheidet über `upload`/`prompt`, danach `trim_echo`, und `condition` geht
-vor den Upload; die Schale ruft pro Fragment `transcribe_fragment` und hält
-dazu das Vorfragment im Speicher. Der echte Cloud-Test (Whisper-Server und
-Cloud-Endpunkt) gehört zum End-to-End-Nutzertest, nicht zur Testleiter. Der
-Konverter (#10) steht seit 2026-11-21 und liefert beide Nutzlasten; das
-Schreiben auf die Zwischenablage und den `CF_HTML`-Umschlag baut #8/#16.
+**Live-Abnahme #7 und #14** (end-to-end in echter Sitzung, siehe
+„Existiert nicht"), danach **#13 macOS-Spike** und **#9 Paketierung**.
+Die Workbench (#7) steht seit 2026-12-02: Fenster, Reiter, Prompts, FIFO und
+Lieferregeln sind verdrahtet — der STT-/LLM-Client (#6) liefert die Politur,
+der Fast Path (#8) den Diktierweg. Der echte Cloud-Test (Whisper-Server und
+Cloud-Endpunkt) gehört zum End-to-End-Nutzertest, nicht zur Testleiter.
 
 Parallel dazu die Spikes (`docs/ai/HANDOFF.md`, Schritt 4): **#12 Linux-Spike**,
 dessen X11-Teil gemessen ist (elite, 2026-11-21: `XGrabKey`,

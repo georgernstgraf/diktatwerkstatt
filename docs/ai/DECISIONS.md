@@ -11,6 +11,31 @@ status: stable
 
 Neueste oben. Jeder Eintrag nennt Entscheidung, Grund und verworfene Alternative.
 
+## 2026-12-02 — Der Liefer-Auslöser ist das Verlassen: Reiterwechsel, Diktatwechsel, Fensterschließen
+
+**Entscheidung:** Das Verlassen einer **bearbeiteten** Ansicht liefert — und
+„Verlassen" heißt auf dem Desktop genau drei Ereignisse: der Wechsel des
+Reiters, der Wechsel zu einem anderen Diktat in der FIFO-Liste und das
+Schließen des Workbench-Fensters (das sich dabei **versteckt**, statt zu
+sterben — die App ist eine Tray-App, „Beenden" wohnt im Tray-Menü). Wer
+nichts bearbeitet hat, verlässt nichts: es wird nichts geliefert. Der Knopf
+**In die Zwischenablage** bleibt der zweite Weg, unberührt.
+**Grund:** Fokusverlust ist bei einer Tray-App zu aggressiv: das Fenster
+verliert den Fokus schon beim Diktieren (der Hotkey geht in die
+Zielanwendung), beim Nachschlagen in der FIFO-Liste und bei jeder Bewegung
+zwischen Workbench und Zieltext — jede davon würde die Zwischenablage
+überschreiben, obwohl der Nutzer mitten in der Arbeit ist. Die drei
+gewählten Ereignisse sind echte „fertig mit dieser Ansicht"-Signale, und
+alle drei sind im Frontend sauber fangbar (Reiter-Klick, FIFO-Klick,
+`CloseRequested`). Ein falsch geratener Auslöser ist ohnehin nicht
+blockierend: der Knopf liefert jederzeit selbst.
+**Verworfen:** Fokusverlust als Auslöser (zu aggressiv bei einer Tray-App,
+die den Fokus bewusst oft abgibt); reiner Knopfzwang (genau der Pflichtklick,
+den „wer bearbeitet, liefert" vom 2026-11-19 verwarf); „Beenden" der App als
+Auslöser (das ist Prozessende, nicht Ansichtsende — und das Tray-Menü ist der
+einzige ehrliche Ort dafür); verstecktes Weiterlaufen ohne Auslöser (die
+Zwischenablage wäre gegenüber dem Fenster verlogen, Invariante 8).
+
 ## 2026-11-21 — Lieferung: ein Umbruch zwischen Blöcken, Rubrum je Absatz
 
 **Entscheidung:** `deliver` trennt Blöcke mit **einem** Zeilenumbruch; jeder

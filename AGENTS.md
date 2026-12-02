@@ -92,13 +92,22 @@ Rückfallkanal (vier Grabs je Kombination, `Ctrl+Alt+F<n>` tabu,
 mono in den Worker des Kerns), Selbstregistrierung (E7, alle drei Pflichten)
 und keyring (Secret Service, Dienst `diktatwerkstatt`, Account `$USER`); der
 Engine-Arbeiter-Thread führt die Effekte aus, die Live-Abnahme (end-to-end-
-Diktat auf echter Sitzung) steht aus — #14 bleibt offen. Bis #14 entstand
-Produktcode **nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter
+Diktat auf echter Sitzung) steht aus — #14 bleibt offen. Seit #7 (2026-12-02)
+lebt das Fenster: die Workbench — zwei editierbare Reiter, Prompt-Bibliothek
+mit Auswahl und CRUD, „Prompt anwenden", FIFO-Liste, „Neues Diktat aus der
+Zwischenablage", „Anhängen", Knopf „In die Zwischenablage", Zustandsleiste —
+steht implementiert in `apps/desktop` (`workbench.rs` Logik hardwarefrei
+getestet, `ipc.rs` Tauri-Marshalling, plain HTML/JS ohne Build-Step); der
+Liefer-Auslöser ist entschieden: **Reiterwechsel, Diktatwechsel in der
+FIFO-Liste, Fensterschließen** (Fokusverlust verworfen, `DECISIONS.md`
+2026-12-02). Die Live-Abnahme steht aus — #7 bleibt offen (Muster wie #14).
+Bis #14 entstand Produktcode **nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter
 (#10), STT-/LLM-Client (#6) und Fast Path (#8, alle erledigt) —, seit #14
 steht die Linux-Schale auf den belegten Spike-Befunden;
 Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12, erledigt),
 Linux-Schale (#14, Implementierung steht, Live-Abnahme ausstehend),
-macOS-Spike (#13), Windows-Spike (#1).
+Workbench (#7, Implementierung steht, Live-Abnahme ausstehend),
+macOS-Spike (#13), Windows-Spike (#1, erledigt).
 Das Grill-Ergebnis steht als Kommentar an Epic #3 und ist in `CONTEXT.md`,
 `DOMAIN.md` und `DECISIONS.md` eingearbeitet; die Beschlusslage vom 2026-11-16
 (drei Ziele, kein Tastenhook, Fähigkeitsleiter) in `docs/ai/DECISIONS.md`, E1–E10.
@@ -140,10 +149,12 @@ cargo test
 Nur grün wird committet. Keine Ausnahmen.
 
 Seit #4 existiert das Crate: die drei Befehle laufen im Workspace-Wurzelverzeichnis
-und decken den Kern ab (seit #8: 158 Tests und ein Doctest — 15 Invarianten, 26
+und decken den Kern ab (seit #7: 224 Tests und ein Doctest — 17 Invarianten, 26
 DSP, 28 Naht, 19 Fragmentierung, 22 Lieferung, 31 STT/LLM gegen den lokalen
-Mock, 17 Fast Path gegen Fakes; seit #14 zusätzlich 41 Schalen-Tests in
-`apps/desktop`, alle ohne Display, Portal, Audio-Gerät und Netz). Ein Test
+Mock, 17 Fast Path gegen Fakes; seit #14 zusätzlich 64 Schalen-Tests in
+`apps/desktop` — 41 Schale, 21 Workbench-Logik aus #7 mit temp-Store und
+Fake-Politur, 2 mitwachsender Transkriber —, alle ohne Display, Portal,
+Audio-Gerät und Netz). Ein Test
 zählt nur, wenn er die zugehörige
 Aussage wirklich bricht — der
 Nachweis steht in den Commits zu #4
@@ -153,11 +164,14 @@ Liste als `<ol>` ⇒ zwei Tests rot; kursiv durchgereicht ⇒ einer; kein
 `&`-Escaping ⇒ einer), zu #6 (Prompt-Fallback entfernt ⇒ einer rot;
 `trim_echo` aus der Naht-Verdrahtung entfernt ⇒ einer rot;
 `words[]`-Rekonstruktion durch das `text`-Feld ersetzt ⇒ einer rot, sieben
-Mitzeuginnen rot) und zu #8 (Degradation `same_window → never` entfernt ⇒
+Mitzeuginnen rot), zu #8 (Degradation `same_window → never` entfernt ⇒
 Wayland-Degradations-Test rot; Rohtext-Rückfall bei Politurfehler entfernt ⇒
 Rückfall-Test rot; `WriteClipboard` vorzeitig beim Stopp ⇒
 „Zwischenablage unberührt"-Assertion rot; Wiederaufnahme-Abschluss entfernt ⇒
-Resümee-Test rot).
+Resümee-Test rot) und zu #7 (Verlassen-Lieferung entfernt ⇒
+Verlassen-Test rot; `deliver`-Validierung beim polierten Kopierknopf
+umgangen ⇒ Kopierknopf-Test rot; Prompt-Löschen ohne Auswahl-Aufräum ⇒
+Lösch-Test rot, weil die Engine mit dem Geistertext weiterpoliturierte).
 
 Die Konsistenzprüfung der Dokumente bleibt daneben bestehen: `CONTEXT.md` ist die
 Quelle der Begriffe, `DOMAIN.md` die Quelle der Invarianten, `DECISIONS.md` darf

@@ -1,5 +1,53 @@
 # Persistenz-Log
 
+## 2026-12-02 — Workbench: Reiter, Prompts, FIFO, Lieferknopf, Liefer-Auslöser (#7)
+
+* **Erledigt**: die Workbench steht — das Fenster hat Leben (#7).
+  Kern minimal erweitert: `Store::begin_dictation_from_text` (Diktat aus
+  der Zwischenablage, abgeschlossen geboren — `audio_dir = NULL` — mit
+  FIFO-Räumung wie `begin_dictation`; die Räumung ist in
+  `evict_beyond_fifo` ausgemeißelt). Die Schale: `workbench.rs` hält die
+  Fenster-Befehle als reine Logik gegen Engine/Store (Start, Diktat
+  lesen, Rohtext korrigieren, Poliert setzen, **Ansicht verlassen**,
+  **sichtbaren Reiter kopieren**, neues Diktat aus der Zwischenablage,
+  Anhängen, **Prompt anwenden**, Prompt-CRUD, Auswahl setzen) mit
+  Fehlercodes fürs Fenster; `ipc.rs` ist die dünne Tauri-Marshalling-
+  Schicht (`spawn_blocking`-Antworten, GTK-Clipboard-Lesen auf dem
+  Haupt-Thread); `ShellEvent::Ui` trägt die Befehle zum Arbeiter-Thread,
+  der sie ausführt und die Effekte (`WriteClipboard` — Einfügen entsteht
+  daraus nie) wie die des Kerns ausführt. „Prompt anwenden" läuft über
+  eine eigene `LlmPolisher`-Instanz der Schale — keine neue Kern-API;
+  die Prompt-Auswahl hält IDs, betankt die Engine frisch und räumt beim
+  Löschen/Artwechsel auf. Der `MeldenderTranskriber` meldet jede fertige
+  Fragment-Transkription: der Rohtext-Reiter wächst mit, auch bei
+  verborgenem Fenster; Events `workbench:zustand/fragment/aufnahme/
+  fertig/fehler/schliessen` ans Frontend (Tauri-ACL über
+  `AppManifest::commands` + `capabilities/default.json`,
+  `withGlobalTauri`, kein Build-Step).
+* **Beschluss**: der Liefer-Auslöser ist das **Verlassen** — Reiterwechsel,
+  Diktatwechsel in der FIFO-Liste, Fensterschließen (Fokusverlust und
+  reiner Knopfzwang verworfen); `DECISIONS.md` 2026-12-02, `DOMAIN.md`
+  nachgezogen, `CONTEXT.md` hat den Begriff **Verlassen**.
+* **Abnahme**: alle automatisierbaren Kriterien grün — 17 Invarianten
+  (dazu zwei neue: Diktat aus der Zwischenablage abgeschlossen geboren
+  und FIFO-treu) und 64 Schalen-Tests (21 Workbench-Logik mit temp-Store
+  + Fake-Politur, 2 mitwachsender Transkriber). „Prompt anwenden"
+  schreibt `polished_text` UND liefert (Effekt-Protokoll) UND fügt nie
+  ein; unlieferbare Politur (Tabelle) bleibt ohne Slot, ohne Effekt, mit
+  typisiertem Fehler; Rohtext-Korrektur verwirft das Polierte sichtbar;
+  Anhängen auf offener Transkription verweigert mit `TranscriptionOpen`;
+  das Diktat aus der Zwischenablage endet abgeschlossen ohne `audio_dir`;
+  Kopierknopf: Roh als maskiertes `<p>` ohne `deliver`, Poliert über
+  `deliver` mit typisiertem Fehler. Gegenproben: Verlassen-Lieferung
+  entfernt ⇒ ein Test rot; `deliver`-Validierung umgangen ⇒ ein Test
+  rot; Prompt-Löschen ohne Auswahl-Aufräum ⇒ ein Test rot. Die
+  Live-Abnahme (Fenster unter 600 ms aus dem Tray, Reiter-Verhalten,
+  Mitwachsen) gehört in den Nutzertest — **#7 bleibt offen** (Muster
+  wie #14).
+* **Update**: [STATE.md](STATE.md) (auch #14-Drift nachgezogen),
+  [HANDOFF.md](HANDOFF.md) (Auslöser entschieden, Stand),
+  `AGENTS.md` (Status und Testzahlen: 224 Tests + 1 Doctest).
+
 ## 2026-12-02 — Fast Path im Kern: Zustände, Lieferung, Einfüge-Politik, Fähigkeits-Schnittstelle (#8)
 
 * **Erledigt**: der Fast Path steht in `crates/core` — `capabilities.rs`
