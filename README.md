@@ -84,6 +84,38 @@ Der Einstieg für die nächste Sitzung ist
 Konverter (#10) stehen, als Nächstes kommt der STT-/LLM-Client (#6); parallel
 laufen die Spikes — Linux (#12), macOS (#13), Windows (#1).
 
+## Bauen und Starten (Linux)
+
+Ein Skriptaufruf baut das startfertige AppImage — Release-Build der Schale,
+AppDir mit zeichengenauer E8-Desktop-Datei und Icon, Bündelung über
+[linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) mit dem GTK-Plugin
+(WebKitGTK & Co. gehen mit, deshalb wird die Datei groß — E7), drei Prüfungen
+und Auslieferung:
+
+```sh
+scripts/build-appimage.sh
+```
+
+Das Ergebnis liegt unter
+`~/Applications/diktatwerkstatt/Diktatwerkstatt-<Version>-x86_64.AppImage`
+(aktuell 0.1.0) und wird **nicht** ins Repository committet. Bewusst nicht
+gebündelt ist die Tray-Bibliothek: gebündeltes AppIndicator bricht das
+Theming, `libayatana-appindicator3-1` muss auf dem Host liegen (E7). Der
+Bau braucht `linuxdeploy-x86_64.AppImage` und `linuxdeploy-plugin-gtk.sh`
+in `~/.local/bin` oder `$PATH`.
+
+Start:
+
+```sh
+~/Applications/diktatwerkstatt/Diktatwerkstatt-0.1.0-x86_64.AppImage
+```
+
+Ubuntu ≥ 22.04 ohne das Paket `libfuse2t64` (früher `libfuse2`) startet das
+AppImage nicht direkt — einmalig nachinstallieren oder mit
+`--appimage-extract-and-run` starten. Beim ersten Start schreibt die App
+selbst `.desktop`-Datei, Icon und Autostart unter `~/.local` (E7) — deshalb
+funktionieren Portal-Hotkey-Bindung und Autostart auch ohne Installation.
+
 ## Verwandte Projekte
 
 - [polished-recognition](https://github.com/georgernstgraf/polished-recognition)

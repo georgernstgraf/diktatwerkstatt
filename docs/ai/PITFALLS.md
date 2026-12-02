@@ -3,7 +3,7 @@ type: Reference
 title: Fallstricke
 description: Hart erarbeitete Fallen aus Audio, STT, Textübergabe, Bedienung und den drei Plattformen — nicht neu entdecken.
 tags: [referenz, fallstricke]
-generated: { by: opencode/general, at: 2026-11-26T07:29:11Z }
+generated: { by: opencode/general, at: 2026-12-02T23:45:00Z }
 status: stable
 sources:
   - id: whisper-silence
@@ -33,6 +33,12 @@ sources:
   - id: handy-uipi
     resource: https://github.com/cjpais/Handy/pull/2502
     title: Handy PR #2502 — UIPI-Erkennung, stummer Fehlschlag von SendInput
+  - id: linuxdeploy-gtk-plugin
+    resource: https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh
+    title: linuxdeploy-plugin-gtk — Shellskript auf master (keine Release-Assets)
+  - id: appimage-type2-runtime
+    resource: https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+    title: AppImage Typ-2-Runtime, continuous — beim Packen von appimagetool geladen
 ---
 
 # Warum diese Datei existiert
@@ -330,6 +336,41 @@ Repo; **`/tmp` ist dort tmpfs** und überlebt keinen Neustart.
   `Data::bytes()` liefert die Bytes; mit `len()` zählte die erste Probe 128 statt
   512 Frames pro Callback und meldete −87,5 %. Genau der Messfehler, der einen
   Plattformbefund erfindet — jede Frame-Zahl gegen die Rohdatei prüfen.
+
+### AppImage-Bau: gemessen auf think (Ubuntu 26.04.1, 2026-12-02, #17)
+
+- **`linuxdeploy-plugin-gtk` hat keine Release-Assets.** Der continuous-Download
+  `releases/download/continuous/linuxdeploy-plugin-gtk-x86_64.AppImage`
+  antwortet 404, die Release-Liste der API ist leer (gemessen 2026-12-02). Das
+  Plugin ist ein Shellskript auf master:
+  `raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh`
+  — dieselbe Route, die auch tauri-bundler nimmt.
+- **Das AppImage-Ausgabe-Plugin schreibt ins CWD, nicht in `OUTPUT_DIR`.** Die
+  Variablen `OUTPUT`/`OUTPUT_DIR` werden abgewarnt („please use $LDAI_OUTPUT
+  instead of $OUTPUT"); ein `LDAI_OUTPUT_DIR` existiert in diesem Build nicht
+  (Plugin-Strings: `LDAI_OUTPUT`, `LDAI_COMP`, `LDAI_SIGN` …). Name über
+  `LDAI_OUTPUT`, Verzeichnis über das CWD des Aufrufs.
+- **`libayatana-appindicator3` wird zur Laufzeit gedlopen't, nicht gelinkt.**
+  `libappindicator-sys` 0.9.0 (via `tray-icon`) lädt `libayatana-appindicator3.so.1`
+  mit Fallbacks (`libappindicator3.so.1`, jeweils auch ohne Soname-Suffix) per
+  `libloading` — das Binary hat keinen `NEEDED`-Eintrag dafür. Damit ist die
+  Host-Bibliothek erzwungen (E7), und linuxdeploy könnte sie gar nicht bündeln;
+  `--exclude-library 'libayatana-*'` ist die doppelte Absicherung. Fehlt sie auf
+  dem Host, bricht der Tray-Aufbau, nicht der Start.
+- **Der AppRun-Hook des GTK-Plugins erzwingt Adwaita und X11.** Der generierte
+  Hook setzt `GTK_THEME="Adwaita:light|dark"` (Kommentar des Plugins: „Custom
+  themes are broken"; Nutzer-Überschreibung: `APPIMAGE_GTK_THEME`) und
+  `GDK_BACKEND=x11` („Crash with Wayland backend on Wayland"). Unter Wayland
+  läuft das Fenster also über XWayland — Live-Prüfpunkt für die Abnahme, ob das
+  akzeptabel bleibt; nicht geflickt (E7: dokumentieren statt basteln).
+- **Zwei Hauptkategorien in `Categories=` sind ein Menü-Hint.**
+  `Office;AudioVideo;` meldet desktop-file-validate „more than one main
+  category; application might appear more than once in the application menu".
+  Eine Hauptkategorie plus Zusatz (`Office;TextTools;`) ist die saubere Form.
+- **appimagetool lädt den Typ-2-Runtime beim Packen aus dem Netz**
+  (`type2-runtime/releases/download/continuous/runtime-x86_64`, ~920 KiB) — der
+  AppImage-Bau braucht Netzzugang; AppStream-Metadaten fehlen noch (Warnung,
+  optional).
 
 ## macOS
 
