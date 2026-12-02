@@ -78,12 +78,27 @@ ureq-Clients stecken in `SttTranscriber`/`LlmPolisher` —, Einfüge-Politik
 über opake Fenster-Token, Lieferung genau einmal beim Abschluss mit
 Rohtext-Rückfall bei Politurfehler, Wiederaufnahme offener Diktate); 17
 Tests in `tests/fastpath.rs` mit Fakes — Wayland und X11 sind zwei
-Fähigkeitensätze, keine Plattformweichen. Produktcode entsteht
-**nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter (#10),
-STT-/LLM-Client (#6) und Fast Path (#8, alle erledigt) —, solange die Spikes
-die Plattformbausteine nicht belegt haben;
-Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12), macOS-Spike (#13),
-Windows-Spike (#1).
+Fähigkeitensätze, keine Plattformweichen. Seit #14 (2026-12-02) steht die
+erste Plattformschale: `apps/desktop` (Tauri 2/WebKitGTK, App-ID
+`at.priv.graf.Diktatwerkstatt`, Fenster startet versteckt, Single-Instance)
+mit Fähigkeitserkennung + `--dry-run` (Session-Art, Portal, SNI-Host, Secret
+Service, Gerät — loggen ohne Textinhalte), GTK-Zwischenablage (drei Ziele,
+`text/html` als nacktes Fragment, Marker ist Hoffnung, E5), Tray/SNI mit
+Icon je Zustand, Wayland-Hotkeys über das GlobalShortcuts-Portal
+(`Registry.Register` vor `CreateSession` auf derselben Verbindung), X11-
+Rückfallkanal (vier Grabs je Kombination, `Ctrl+Alt+F<n>` tabu,
+`_NET_ACTIVE_WINDOW` nur erstes Item, XTEST fügt **ein** Strg+V), cpal-Audio
+(Standardgerät pro Aufnahme neu, `Data::bytes()`, rubato-Kette auf 16 kHz
+mono in den Worker des Kerns), Selbstregistrierung (E7, alle drei Pflichten)
+und keyring (Secret Service, Dienst `diktatwerkstatt`, Account `$USER`); der
+Engine-Arbeiter-Thread führt die Effekte aus, die Live-Abnahme (end-to-end-
+Diktat auf echter Sitzung) steht aus — #14 bleibt offen. Bis #14 entstand
+Produktcode **nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter
+(#10), STT-/LLM-Client (#6) und Fast Path (#8, alle erledigt) —, seit #14
+steht die Linux-Schale auf den belegten Spike-Befunden;
+Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12, erledigt),
+Linux-Schale (#14, Implementierung steht, Live-Abnahme ausstehend),
+macOS-Spike (#13), Windows-Spike (#1).
 Das Grill-Ergebnis steht als Kommentar an Epic #3 und ist in `CONTEXT.md`,
 `DOMAIN.md` und `DECISIONS.md` eingearbeitet; die Beschlusslage vom 2026-11-16
 (drei Ziele, kein Tastenhook, Fähigkeitsleiter) in `docs/ai/DECISIONS.md`, E1–E10.
@@ -127,7 +142,9 @@ Nur grün wird committet. Keine Ausnahmen.
 Seit #4 existiert das Crate: die drei Befehle laufen im Workspace-Wurzelverzeichnis
 und decken den Kern ab (seit #8: 158 Tests und ein Doctest — 15 Invarianten, 26
 DSP, 28 Naht, 19 Fragmentierung, 22 Lieferung, 31 STT/LLM gegen den lokalen
-Mock, 17 Fast Path gegen Fakes). Ein Test zählt nur, wenn er die zugehörige
+Mock, 17 Fast Path gegen Fakes; seit #14 zusätzlich 41 Schalen-Tests in
+`apps/desktop`, alle ohne Display, Portal, Audio-Gerät und Netz). Ein Test
+zählt nur, wenn er die zugehörige
 Aussage wirklich bricht — der
 Nachweis steht in den Commits zu #4
 (drei Invarianten einzeln entfernt, drei Tests rot), zu #5 (Suchfenster ignoriert
