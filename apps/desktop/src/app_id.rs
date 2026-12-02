@@ -13,6 +13,9 @@ pub const APP_ID: &str = "at.priv.graf.Diktatwerkstatt";
 /// Der menschenlesbare Name (Fenster, Tray, Menü).
 pub const APP_NAME: &str = "Diktatwerkstatt";
 
+/// Der technische Name (Datenverzeichnis, DB-Datei, Schlüsselspeicher-Dienst).
+pub const TECH_NAME: &str = "diktatwerkstatt";
+
 /// Dateiname der Desktop-Datei: zeichengenau die App-ID plus Endung (E8).
 pub fn desktop_file_name() -> String {
     format!("{APP_ID}.desktop")

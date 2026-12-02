@@ -4,23 +4,40 @@
 //! Die Schale ist **Effekt-Ausführer und Event-Quelle**; alle Entscheidungen
 //! trifft die `Engine` im Kern (`crates/core/src/engine.rs`). Hier steht der
 //! Lebenslauf: Argumente, Fähigkeitserkennung, Konfiguration,
-//! Selbstregistrierung (E7), dann die Tauri-App mit verstecktem Fenster und
-//! Single-Instance. Die Plattformbausteine (Zwischenablage, Tray, Hotkeys,
-//! Audio) und der Engine-Arbeiter kommen in den Folgeschritten derselben
-//! Welle.
+//! Selbstregistrierung (E7), dann die Tauri-App mit verstecktem Fenster,
+//! Single-Instance, Tray — und die Hotkey-Quellen je Session-Art, die ihre
+//! Ereignisse an den Arbeiter-Thread ([`runtime`]) melden.
 //!
 //! `--dry-run` erkennt die Umgebung, meldet den Fähigkeitssatz auf stdout und
 //! beendet sich — ohne Portal-Bindung, ohne Tray, ohne Fenster.
 
 mod app_id;
+mod audio;
+mod clipboard;
 mod config;
 mod environment;
+mod hotkeys;
 mod register;
+mod runtime;
+mod secrets;
+mod tray;
 
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, mpsc};
 
 use diktatwerkstatt_core::Capabilities;
-use tauri::{Manager, WebviewUrl};
+use tauri::WebviewUrl;
+
+use crate::hotkeys::portal::{self, ID_PAUSE, ID_POLIERT, ID_ROH, ShortcutSpec};
+use crate::hotkeys::x11::X11Hotkeys;
+use crate::hotkeys::{ShellEvent, workbench_token};
+use crate::runtime::Startup;
+
+/// Die eigene Fenster-ID (X11) — der Faden liest sie beim Hotkey-Druck,
+/// das Fenster schreibt sie beim Zeigen (Sentinel: „nie ins eigene Fenster",
+/// E3). Unter Wayland bleibt sie 0 (kein Vordergrundfenster, E4).
+pub struct OwnXid(pub Arc<AtomicU64>);
 
 /// Das Basisverzeichnis des Nutzers (`$HOME`); ohne `HOME` läuft die App
 /// nicht — es gibt nichts, was sie sinnvoll täte.
@@ -54,6 +71,7 @@ fn main() {
     // Faehigkeitserkennung beim Start — loggen ohne Textinhalte (E2).
     let probes = environment::probe();
     let audio_host = environment::default_input_device_name();
+    let session = probes.session;
     let capabilities = environment::capabilities(&probes, &audio_host);
     log::info!("Faehigkeitssatz der Sitzung: {}", summarize(&capabilities));
     match probes.sni_host {
@@ -67,16 +85,22 @@ fn main() {
 
     // Konfiguration: anlegen mit Defaults, wenn sie fehlt (Fehler: Defaults,
     // Datei unangetastet).
-    match config::load_or_create(&home) {
-        Ok(config) => log::info!(
-            "Konfiguration geladen (FIFO {}, Einfuegen {:?}, STT {}, LLM {})",
-            config.fifo_limit,
-            config.insert_after_dictation,
-            config.stt.base_url,
-            config.llm.base_url
-        ),
-        Err(error) => log::warn!("{error}"),
-    }
+    let config = match config::load_or_create(&home) {
+        Ok(config) => {
+            log::info!(
+                "Konfiguration geladen (FIFO {}, Einfuegen {:?}, STT {}, LLM {})",
+                config.fifo_limit,
+                config.insert_after_dictation,
+                config.stt.base_url,
+                config.llm.base_url
+            );
+            config
+        }
+        Err(error) => {
+            log::warn!("{error}");
+            config::Config::default()
+        }
+    };
 
     // Selbstregistrierung (E7): Desktop-Datei + Icon beim Start, Autostart
     // bei JEDEM Start mit aktuellem Pfad. Vorher die App-ID pruefen (E8) —
@@ -110,19 +134,24 @@ fn main() {
         );
     }
 
+    // Der Ereignis-Kanal: Hotkey-Quellen und Aufnahme senden, der
+    // Arbeiter-Thread empfaengt.
+    let (events, inbox) = mpsc::channel::<ShellEvent>();
+    let own_xid = Arc::new(AtomicU64::new(0));
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             // Zweiter Start: die laufende Instanz hervorholen (Single-Instance
             // ist der Weg — der zweite Prozess beendet sich selbst).
-            if let Some(window) = app.get_webview_window("workbench") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            tray::show_workbench(app);
         }))
-        .setup(|app| {
+        .manage(tray::TrayState::empty())
+        .manage(OwnXid(own_xid.clone()))
+        .setup(move |app| {
+            let handle = app.handle().clone();
+
             // Das Fenster existiert, startet versteckt — kein
-            // Taskleisten-Eintrag; der Effekt OpenWindow zeigt es, sobald
-            // der Engine-Arbeiter der Folgeschritte ihn emittiert.
+            // Taskleisten-Eintrag; Effekt OpenWindow zeigt es.
             tauri::WebviewWindowBuilder::new(
                 app,
                 "workbench",
@@ -131,11 +160,97 @@ fn main() {
             .title(app_id::APP_NAME)
             .visible(false)
             .build()?;
-            log::info!("Fenster bereit (versteckt), App-ID {}", app_id::APP_ID);
+
+            tray::build(&handle)?;
+            log::info!(
+                "Fenster bereit (versteckt), Tray steht, App-ID {}",
+                app_id::APP_ID
+            );
+
+            // Die Hotkey-Quellen je Session-Art. Bindungsfehler werden
+            // GEMELDET (typisierter Fehler mit Handlungsanweisung) und
+            // laufen als HotkeysFailed in den Arbeiter-Thread — kein
+            // Stillsagen, Work-Order.
+            match session {
+                environment::SessionKind::Wayland => {
+                    portal::start(portal_specs(&config), events.clone());
+                }
+                environment::SessionKind::X11 => {
+                    let combinations = [
+                        (
+                            hotkeys::Hotkey::DictateRaw,
+                            config.hotkeys.diktieren_roh.as_str(),
+                        ),
+                        (
+                            hotkeys::Hotkey::DictatePolished,
+                            config.hotkeys.diktieren_poliert.as_str(),
+                        ),
+                        (
+                            hotkeys::Hotkey::TogglePause,
+                            config.hotkeys.pausieren_fortsetzen.as_str(),
+                        ),
+                    ];
+                    match X11Hotkeys::bind(&combinations, own_xid.clone()) {
+                        Ok(hotkeys) => hotkeys.spawn(events.clone()),
+                        Err(error) => {
+                            log::error!("X11-Hotkeys: {error}");
+                            let _ = events.send(ShellEvent::HotkeysFailed(error.to_string()));
+                        }
+                    }
+                }
+                environment::SessionKind::Tty => {
+                    log::warn!(
+                        "Keine grafische Sitzung — keine Hotkeys; die App bleibt ohne Diktatweg"
+                    );
+                }
+            }
+
+            // Der Arbeiter-Thread: Kern, Effekte, Audio, Wiederaufnahme.
+            let startup = Startup {
+                capabilities: capabilities.clone(),
+                session,
+                config,
+                data_dir: data,
+                events: events.clone(),
+            };
+            runtime::spawn(handle.clone(), startup, inbox);
+
+            // Unter X11 duerfte der Sentinel der Engine known sein, bevor je
+            // ein Hotkey drueckt: das Fenster existiert (versteckt); das
+            // eigene Fenster kann aber erst Vordergrund sein, nachdem es
+            // gezeigt wurde — dann schreibt show_workbench die ID.
+            log::debug!(
+                "Workbench-Sentinel unter X11: {:?}",
+                (session == environment::SessionKind::X11).then(workbench_token)
+            );
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("die Tauri-Schale laesst sich nicht starten");
+}
+
+/// Die drei Portal-Shortcuts aus den Vorschlaegen der Konfiguration —
+/// akzeptiert wird, was der Nutzer im Dialog waehlt (gemeldet wird die
+/// tatsaechliche Bindung, siehe `hotkeys/portal.rs`). Die Portal-ID alone
+/// traegt die Aktion (`run` mappt ID → Hotkey).
+fn portal_specs(config: &config::Config) -> Vec<ShortcutSpec> {
+    vec![
+        ShortcutSpec {
+            id: ID_ROH,
+            description: "Diktieren roh",
+            trigger: config.hotkeys.diktieren_roh.clone(),
+        },
+        ShortcutSpec {
+            id: ID_POLIERT,
+            description: "Diktieren poliert",
+            trigger: config.hotkeys.diktieren_poliert.clone(),
+        },
+        ShortcutSpec {
+            id: ID_PAUSE,
+            description: "Pausieren/Fortsetzen",
+            trigger: config.hotkeys.pausieren_fortsetzen.clone(),
+        },
+    ]
 }
 
 /// Der Fähigkeitssatz in einer Zeile — fürs Log, ohne Textinhalte.
