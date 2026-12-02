@@ -1,5 +1,23 @@
 # Persistenz-Log
 
+## 2026-12-02 — Live-Testanleitung und API-Schluessel-Weg (#14)
+
+* **Erledigt**: `--set-key` legt den API-Schluessel aus einer stdin-Zeile in
+  den Secret Service (Dienst `diktatwerkstatt`, STT und LLM lesen denselben;
+  nie als Argument, nie in einer Datei); leerer Schluessel ist ein Fehler mit
+  Handlungsanweisung. Gegenprobe: Trim entfernt ⇒ zwei Schalen-Tests rot.
+* **Erledigt**: [`TESTANLEITUNG.md`](../TESTANLEITUNG.md) im Repo-Root ist die
+  Live-Abnahme der offenen Issues #7/#14/#17 (und der offenen Wayland-Fragen
+  von #12): Startwege (AppImage → Selbstregistrierung → Start aus der
+  GNOME-Übersicht wegen des cgroup-Gates), Erst-Einwilligung, end-to-end-
+  Diktat roh und poliert, Workbench, Neustart-Bindung, Wiederaufnahme — plus
+  die Liste der zu notierenden Befunde.
+* **Drift korrigiert**: `AGENTS.md` nannte #12 „erledigt", solange das Issue
+  offen ist (Wayland-Live-Befunde ausstehend) — zurück auf „X11-Teil gemessen,
+  ausstehend". `HANDOFF.md` Stand- und Nächster-Schritt-Block auf den
+  One-Shot-Stand (Live-Abnahme nach TESTANLEITUNG, vertagte Reste: `.deb`,
+  Prompt-Seed, Key-UI, AppStream).
+
 ## 2026-12-02 — AppImage: linuxdeploy-Route, Buildskript, Startanleitung (#17)
 
 * **Erledigt**: das AppImage der Diktatwerkstatt steht — der

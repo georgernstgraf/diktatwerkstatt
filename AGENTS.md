@@ -104,7 +104,8 @@ FIFO-Liste, Fensterschließen** (Fokusverlust verworfen, `DECISIONS.md`
 Bis #14 entstand Produktcode **nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter
 (#10), STT-/LLM-Client (#6) und Fast Path (#8, alle erledigt) —, seit #14
 steht die Linux-Schale auf den belegten Spike-Befunden;
-Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12, erledigt),
+Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12, X11-Teil
+gemessen, Wayland-Live-Befunde ausstehend),
 Linux-Schale (#14, Implementierung steht, Live-Abnahme ausstehend),
 Workbench (#7, Implementierung steht, Live-Abnahme ausstehend),
 Linux-Paketierung (#17: AppImage-Teil steht seit 2026-12-02 —

@@ -12,11 +12,25 @@ status: stable
 Arbeitsverzeichnis: `~/repos/georgernstgraf/diktatwerkstatt`
 Repository: https://github.com/georgernstgraf/diktatwerkstatt
 Stand: **der Kern steht, die Linux-Schale steht (#14, Live-Abnahme offen), die
-Workbench steht (#7, Live-Abnahme offen).** Branch `main`. Beschlossen
+Workbench steht (#7, Live-Abnahme offen), das AppImage steht (#17 AppImage-Teil,
+Live-Abnahme offen, `.deb` vertagt).** Branch `main`. Beschlossen
 sind **drei Ziele** (Windows, Linux, macOS) mit einem geteilten Kern und drei
 dünnen Plattformschalen, **kein globaler Tastenhook** und **keine Plattformweiche
 im Kern** — die Beschlusslage steht als E1–E10 in `DECISIONS.md`. Gebaut wird
 zuerst auf Linux.
+
+## 🟡 Nächster Schritt — Live-Abnahme nach `TESTANLEITUNG.md`
+
+Der One-Shot vom 2026-12-02 hat #6 und #8 gebaut und geschlossen; #7, #14 und
+#17 (AppImage-Teil) sind implementiert und gepusht, ihre **Live-Abnahme** ist
+der Eigentümer-Test nach [`TESTANLEITUNG.md`](../TESTANLEITUNG.md) (echte
+GNOME/Wayland-Sitzung auf think; ~20–30 Minuten plus Neustart-Test). Er deckt
+die offenen Wayland-Fragen von #12 ab (Erst-Einwilligung, Neustart-Bindung,
+Tray-Sichtbarkeit). Nach der Rückmeldung: Befunde nach `PITFALLS.md`/
+`DOMAIN.md` ziehen, dann #7/#12/#14/#17 schließen. Vertagte Reste: `.deb`,
+Standard-Prompt aus `polished-recognition` in die Prompt-Bibliothek seeden,
+Key-Eingabe-UI in der Workbench (CLI-Weg `--set-key` existiert), AppStream-
+Metadaten im AppImage.
 
 ## ✅ Erledigt — Schritt 1: das Epic ausgegrillt
 
