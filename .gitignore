@@ -8,3 +8,6 @@ dist/
 .DS_Store
 src-tauri/gen/
 *.db-shm
+
+# Tauri-Codegen (Schema-Kopien, lokal erzeugt)
+gen/

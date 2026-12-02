@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Diktatwerkstatt",
+  "version": "0.1.0",
+  "identifier": "at.priv.graf.Diktatwerkstatt",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "targets": ["appimage", "deb"],
+    "icon": ["icons/icon.png", "icons/diktatwerkstatt.svg"]
+  }
+}

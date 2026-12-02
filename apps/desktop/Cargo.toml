@@ -1,0 +1,63 @@
+[package]
+name = "diktatwerkstatt-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/georgernstgraf/diktatwerkstatt"
+description = "Linux-Plattformschale der Diktatwerkstatt: GNOME/Wayland zuerst, X11-Rückfallkanal (#14)"
+publish = false
+default-run = "diktatwerkstatt"
+
+# In der Schale sind Plattform-Crates, cfg(target_os) und unsafe erlaubt
+# (AGENTS.md-Schichtungsregel gilt für crates/core, nicht hier).
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+diktatwerkstatt-core = { path = "../../crates/core" }
+
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+env_logger = "0.11"
+thiserror = "2"
+
+# Zwischenablage und Fenster brauchen GTK direkt (Tauri benutzt dieselbe
+# Version; die Zwischenablage wird über set_with_data mit eigenen Zielen
+# gehalten — das kann kein Tauri-Plugin).
+gtk = "0.18"
+glib = "0.18"
+
+# X11-Rückfallkanal: XGrabKey (vier Grabs je Kombination), _NET_ACTIVE_WINDOW,
+# XTEST für ein Strg+V. Die eigene Fenster-ID über raw-window-handle.
+x11rb = { version = "0.13", features = ["xtest"] }
+raw-window-handle = "0.6"
+
+# Wayland-Hotkeys über das GlobalShortcuts-Portal, inklusive
+# org.freedesktop.host.portal.Registry.Register vor CreateSession (ashpd
+# exponiert beides: register_host_app_with_connection + with_connection).
+ashpd = { version = "0.14", features = ["global_shortcuts"] }
+
+# D-Bus direkt: SNI-Host- und Portal-Erkennung (--dry-run).
+zbus = "6"
+futures-util = "0.3"
+
+# Audio: Standardgerät pro Aufnahme neu öffnen, Data::bytes() statt len()
+# (gemessene Falle), Downmix + Resample auf 16 kHz mono i16.
+cpal = "0.18"
+rubato = { version = "5", default-features = false, features = ["fft_resampler"] }
+
+# API-Schlüssel über den Secret Service (nie in config.json, nie in der DB).
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "diktatwerkstatt"
+path = "src/main.rs"
