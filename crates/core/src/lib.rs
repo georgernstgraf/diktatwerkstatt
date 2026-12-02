@@ -7,7 +7,7 @@
 //! gegen einen lokalen Mock prüfbar: ohne laufende App, ohne Hardware,
 //! ohne echtes Netz.
 //!
-//! Vier Bausteine teilen sich die Arbeit:
+//! Fünf Bausteine teilen sich die Arbeit:
 //!
 //! - [`Store`] — die SQLite-Datei mit den zwei Tabellen `diktat` und `prompt`
 //!   (`docs/ai/DOMAIN.md`, „`diktat` — das Diktat" und „`prompt` — die
@@ -23,6 +23,12 @@
 //! - [`deliver`] — constrained Markdown → [`Delivery`]: das semantische
 //!   HTML-Fragment und der reine Text für die Zwischenablage. Ohne
 //!   `CF_HTML`-Umschlag — den baut der Windows-Schreiber.
+//! - [`Engine`] — der Fast Path (#8): eine reine Zustandsmaschine
+//!   (`IDLE`…`FEHLER`, ein Fehlerzustand) mit Effekten als Daten
+//!   ([`Effect`]), orchestriert über [`Store`], [`Transcribe`] und
+//!   [`Polish`]. Die [`Capabilities`] (E2) steuern Degradation und
+//!   Einfüge-Politik; die Fähigkeitsleiter ist damit Testsuite: Wayland
+//!   und X11 sind zwei Fähigkeitensätze, keine Plattformweichen.
 //!
 //! # Die zehn Invarianten
 //!
@@ -49,7 +55,9 @@
 #![warn(missing_docs)]
 
 mod audio;
+mod capabilities;
 mod delivery;
+mod engine;
 mod error;
 mod fragments;
 mod llm;
@@ -63,7 +71,14 @@ pub use audio::{
     PROMPT_MAX_CHARS, Preparer, QUALITY_MIN, SeamPolicy, Worker, condition, evaluate, frame_levels,
     high_pass, overlap, pre_roll, prompt, stitched, trim_echo, upload, wav_bytes, wav_samples,
 };
+pub use capabilities::{
+    Capabilities, ClipboardEnvelope, ClipboardExclusion, InsertKeystroke, TraySupport,
+};
 pub use delivery::{Construct, Delivery, DeliveryError, deliver};
+pub use engine::{
+    DictationMode, Effect, Engine, EngineConfig, Event, InsertPolicy, LlmPolisher, Polish,
+    PolishPrompts, State, SttTranscriber, Transcribe, WindowToken,
+};
 pub use error::{Error, Result};
 pub use fragments::{MAX_FRAGMENT, WorkingDir};
 pub use llm::{LLM_ATTEMPTS, LLM_BACKOFF, LLM_TIMEOUT, LlmClient, LlmConfig};

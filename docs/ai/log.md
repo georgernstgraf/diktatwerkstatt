@@ -1,5 +1,51 @@
 # Persistenz-Log
 
+## 2026-12-02 — Fast Path im Kern: Zustände, Lieferung, Einfüge-Politik, Fähigkeits-Schnittstelle (#8)
+
+* **Erledigt**: der Fast Path steht in `crates/core` — `capabilities.rs`
+  (die Fähigkeitsleiter als Datentypen, `Capabilities` von
+  `global_hotkey` bis `audio_host`, Degradationsregel zur sicheren Seite)
+  und `engine.rs`: Zustände `IDLE, RECORDING, PAUSED, TRANSCRIBING,
+  POLISHING, READY, POLISHED, FEHLER` (ein Fehlerzustand), Ereignisse
+  (Diktier-Hotkeys als Umschalter — während einer Aufnahme beenden beide,
+  das Moduspaar wird beim Start entschieden; Pause/Fortsetzen nur in
+  Aufnahme/Pause; `AudioComplete` als Vertrag der Schale, dass nach dem
+  Stopp kein Fragment mehr kommt), Effekte als Daten (`Effect`), eine
+  **reine** Zustandsmaschine ohne jedes I/O. Die `Engine` orchestriert
+  `Store` und die neuen Traits `Transcribe`/`Polish` (Adapter für die
+  ureq-Clients: `SttTranscriber` hält das Vorfragment im Speicher,
+  `LlmPolisher` reicht die Prompt-Auswahl je Aufruf durch). Lieferung
+  genau einmal beim Abschluss: Rohtext als einzelnes maskiertes `<p>`
+  (bewusst nicht durch `deliver()` — er ist kein Markdown, Invariante 10),
+  poliert über `deliver()` mit typisiertem Fehler statt Reparatur,
+  Rohtext-Rückfall bei Politur- oder Lieferfehler, Stille liefert
+  nichts. Einfüge-Politik `insert_after_dictation` über opake
+  `WindowToken`: Degradation (`same_window` ohne `foreground_window` ⇒
+  `never`), nie ins eigene Fenster auch bei `always`, höchstens ein
+  Einfügen pro Abschluss, nie bei „Prompt anwenden". Wiederaufnahme über
+  `Store::open_dictations`/`resume` (Naht kahl, fügt nie ein).
+  `Error::PromptChoiceMissing` verweigert „diktieren poliert" ohne
+  Prompt-Auswahl. Die Abnahmekriterien von #8 sind vorab auf die
+  Beschlusslage E2/E3 zurückgesetzt worden (Kommentar an #8): Hook,
+  „Space schlucken" und `Win+V` sind gegenstandslos.
+* **Abnahme**: alle automatisierbaren Kriterien grün — 17 Tests in
+  `crates/core/tests/fastpath.rs` mit Fakes (kein Fenster, kein Netz,
+  kein Tray): volles Diktat ohne jedes Fenster mit genau einem
+  `WriteClipboard` und richtiger Payload, Zwischenablage vorher
+  unberührt, Wayland-Fake fügt nie ein, X11-Fake nur beim selben
+  Fenster-Token, eigenes Fenster nie auch bei `always`,
+  Politurfehler/Unlieferbarkeit ⇒ Rohtext-Rückfall, Stille ohne
+  Lieferung, Wiederaufnahme mit und ohne Verzeichnis, Rohtext-Edit
+  verwirft das Polierte. Gegenproben: Degradation entfernt ⇒
+  Wayland-Degradations-Test rot; Rohtext-Rückfall entfernt ⇒
+  Rückfall-Test rot; `WriteClipboard` vorzeitig beim Stopp ⇒
+  „Zwischenablage unberührt"-Assertion rot; Wiederaufnahme-Abschluss
+  entfernt ⇒ Resümee-Test rot. Die hardwarenahe Ausführung (echtes Tray,
+  echte Hotkeys, echte Zwischenablage) ist Sache der Schalen #14/#15/#16;
+  der End-to-End-Nachweis folgt dem Nutzertest.
+* **Update**: [STATE.md](STATE.md), `AGENTS.md` (Status und Testzahlen:
+  158 Tests + 1 Doctest).
+
 ## 2026-12-02 — STT- und LLM-Client im Kern (#6)
 
 * **Erledigt**: die OpenAI-kompatiblen Clients stehen in `crates/core` —

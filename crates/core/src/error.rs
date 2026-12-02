@@ -254,6 +254,15 @@ pub enum Error {
         /// Was daran unverständlich war.
         message: String,
     },
+
+    /// „Diktieren poliert" ohne gewählte Prompt-Auswahl — der Aufruf wird
+    /// verweigert, statt still roh zu liefern (`docs/ai/DOMAIN.md`,
+    /// „Ablauf: poliert"). Der Zustand bleibt, wo er war; es entsteht kein
+    /// Diktat.
+    #[error(
+        "Kein User-Prompt gewählt: „diktieren poliert“ braucht eine Prompt-Auswahl der Workbench. Bitte dort eine Auswahl treffen — still roh geliefert wird nie."
+    )]
+    PromptChoiceMissing,
 }
 
 impl Error {

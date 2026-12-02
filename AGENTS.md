@@ -70,10 +70,18 @@ exponentieller Fragment-Backoff), `llm.rs` (Politur als ein Aufruf, nie
 kürzen), `providers.rs` (Presets als Daten) und `secrets.rs` — synchron über
 `ureq`/rustls, alle Tests gegen einen lokalen Mock auf 127.0.0.1, ohne
 echtes Netz. Der echte Cloud-Test läuft später im End-to-End-Nutzertest.
-Produktcode entsteht
-**nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter (#10) und
-STT-/LLM-Client (#6, alle erledigt) —, solange die Spikes die
-Plattformbausteine nicht belegt haben;
+Seit #8 (2026-12-02) steht der Fast Path im Kern: `capabilities.rs` (die
+Fähigkeitsleiter als Datentypen, Degradationsregel zur sicheren Seite) und
+`engine.rs` (reine Zustandsmaschine `IDLE`…`FEHLER` mit Effekten als Daten;
+die `Engine` orchestriert `Store` + `Transcribe`/`Polish`-Traits — die
+ureq-Clients stecken in `SttTranscriber`/`LlmPolisher` —, Einfüge-Politik
+über opake Fenster-Token, Lieferung genau einmal beim Abschluss mit
+Rohtext-Rückfall bei Politurfehler, Wiederaufnahme offener Diktate); 17
+Tests in `tests/fastpath.rs` mit Fakes — Wayland und X11 sind zwei
+Fähigkeitensätze, keine Plattformweichen. Produktcode entsteht
+**nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter (#10),
+STT-/LLM-Client (#6) und Fast Path (#8, alle erledigt) —, solange die Spikes
+die Plattformbausteine nicht belegt haben;
 Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12), macOS-Spike (#13),
 Windows-Spike (#1).
 Das Grill-Ergebnis steht als Kommentar an Epic #3 und ist in `CONTEXT.md`,
@@ -117,17 +125,22 @@ cargo test
 Nur grün wird committet. Keine Ausnahmen.
 
 Seit #4 existiert das Crate: die drei Befehle laufen im Workspace-Wurzelverzeichnis
-und decken den Kern ab (seit #6: 141 Tests und ein Doctest — 15 Invarianten, 26
+und decken den Kern ab (seit #8: 158 Tests und ein Doctest — 15 Invarianten, 26
 DSP, 28 Naht, 19 Fragmentierung, 22 Lieferung, 31 STT/LLM gegen den lokalen
-Mock). Ein Test zählt nur, wenn er die zugehörige Aussage wirklich bricht — der
+Mock, 17 Fast Path gegen Fakes). Ein Test zählt nur, wenn er die zugehörige
+Aussage wirklich bricht — der
 Nachweis steht in den Commits zu #4
 (drei Invarianten einzeln entfernt, drei Tests rot), zu #5 (Suchfenster ignoriert
 ⇒ vier Tests rot; Q-Gate auf „immer" ⇒ drei Tests rot), zu #10 (geordnete
 Liste als `<ol>` ⇒ zwei Tests rot; kursiv durchgereicht ⇒ einer; kein
-`&`-Escaping ⇒ einer) und zu #6 (Prompt-Fallback entfernt ⇒ einer rot;
+`&`-Escaping ⇒ einer), zu #6 (Prompt-Fallback entfernt ⇒ einer rot;
 `trim_echo` aus der Naht-Verdrahtung entfernt ⇒ einer rot;
 `words[]`-Rekonstruktion durch das `text`-Feld ersetzt ⇒ einer rot, sieben
-Mitzeuginnen rot).
+Mitzeuginnen rot) und zu #8 (Degradation `same_window → never` entfernt ⇒
+Wayland-Degradations-Test rot; Rohtext-Rückfall bei Politurfehler entfernt ⇒
+Rückfall-Test rot; `WriteClipboard` vorzeitig beim Stopp ⇒
+„Zwischenablage unberührt"-Assertion rot; Wiederaufnahme-Abschluss entfernt ⇒
+Resümee-Test rot).
 
 Die Konsistenzprüfung der Dokumente bleibt daneben bestehen: `CONTEXT.md` ist die
 Quelle der Begriffe, `DOMAIN.md` die Quelle der Invarianten, `DECISIONS.md` darf
