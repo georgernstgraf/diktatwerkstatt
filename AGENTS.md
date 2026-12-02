@@ -241,8 +241,8 @@ testet **think**.
 ## Repository und Kontakt
 
 - GitHub: `georgernstgraf/diktatwerkstatt`
-- Issues: GitHub Issues; Epic #3 mit den Sub-Issues #1, #4–#19 (#2, #11 und #19
-  geschlossen).
+- Issues: GitHub Issues; Epic #3 mit den Sub-Issues #1, #4–#19 (#1, #2, #4,
+  #5, #6, #8, #10, #11 und #19 geschlossen; #20 Provisioning ebenfalls).
   Reihenfolge: #19 Provisioning → #12 Linux-Spike → #13 macOS-Spike → #1
   Windows-Spike; nach dem Provisioning hardwarefrei parallel dazu #4/#5/#10.
 - Eigentümer: Georg Graf <grafg@spengergasse.at>
