@@ -28,8 +28,11 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, mpsc};
 
-use diktatwerkstatt_core::Capabilities;
+use diktatwerkstatt_core::{Capabilities, SecretStore};
 use tauri::WebviewUrl;
+
+use crate::app_id::TECH_NAME;
+use crate::secrets::KeyringSecretStore;
 
 use crate::hotkeys::portal::{self, ID_PAUSE, ID_POLIERT, ID_ROH, ShortcutSpec};
 use crate::hotkeys::x11::X11Hotkeys;
@@ -60,6 +63,25 @@ fn main() {
         let audio_host = environment::default_input_device_name();
         let capabilities = environment::capabilities(&probes, &audio_host);
         println!("{}", environment::dry_run_report(&probes, &capabilities));
+        return;
+    }
+
+    // Der API-Schluessel gehoert in den Secret Service — nie in eine Datei,
+    // nie als Argument (die Shell-History gehoert niemandem). Aufruf:
+    // `printf '%s' 'sk-…' | diktatwerkstatt --set-key`.
+    if args.iter().any(|arg| arg == "--set-key") {
+        let mut value = String::new();
+        if let Err(error) = std::io::stdin().read_line(&mut value) {
+            eprintln!("FEHLER: Standardeingabe nicht lesbar: {error}");
+            std::process::exit(1);
+        }
+        match set_api_key(&KeyringSecretStore, &value) {
+            Ok(meldung) => println!("{meldung}"),
+            Err(meldung) => {
+                eprintln!("FEHLER: {meldung}");
+                std::process::exit(1);
+            }
+        }
         return;
     }
 
@@ -307,4 +329,68 @@ fn summarize(capabilities: &Capabilities) -> String {
         capabilities.secret_storage,
         capabilities.audio_host
     )
+}
+
+/// Legt den API-Schluessel aus einer stdin-Zeile im Secret Service ab.
+///
+/// Der Wert wird getrimmt (stdin- Umbruch weg); ein leerer Schluessel ist ein
+/// Fehler mit Handlungsanweisung — kein Panic, kein leeres Geheimnis im
+/// Speicher. Der Name ist der technische Name (`TECH_NAME`), Dienst und
+/// Konto setzt [`KeyringSecretStore`].
+fn set_api_key(store: &dyn SecretStore, value: &str) -> std::result::Result<String, String> {
+    let key = value.trim();
+    if key.is_empty() {
+        return Err(
+            "Der Schluessel ist leer. Aufruf: printf '%s' 'sk-…' | diktatwerkstatt --set-key"
+                .to_owned(),
+        );
+    }
+    store
+        .set(TECH_NAME, key)
+        .map_err(|error| error.to_string())?;
+    Ok(
+        "API-Schluessel liegt im Secret Service (Dienst diktatwerkstatt, \
+        Konto: dein Nutzername). Weitere Schluessel sind nicht noetig — \
+        STT und LLM lesen denselben."
+            .to_owned(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ein Fake-Speicher — der echte Secret Service gehoert nicht in
+    /// `cargo test`.
+    struct FakeStore(std::cell::RefCell<Option<String>>);
+
+    impl SecretStore for FakeStore {
+        fn get(&self, name: &str) -> diktatwerkstatt_core::Result<String> {
+            self.0
+                .borrow()
+                .clone()
+                .filter(|_| name == TECH_NAME)
+                .ok_or_else(|| diktatwerkstatt_core::Error::secret_missing(name))
+        }
+        fn set(&self, name: &str, value: &str) -> diktatwerkstatt_core::Result<()> {
+            *self.0.borrow_mut() = Some(value.to_owned());
+            assert_eq!(name, TECH_NAME);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn leerer_schluessel_ist_fehler_mit_handlungsanweisung() {
+        let store = FakeStore(std::cell::RefCell::new(None));
+        let meldung = set_api_key(&store, "  \n").unwrap_err();
+        assert!(meldung.contains("--set-key"), "Anleitung fehlt: {meldung}");
+        assert!(store.0.borrow().is_none(), "leerer Schluessel gespeichert");
+    }
+
+    #[test]
+    fn schluessel_wird_getrimmt_gespeichert() {
+        let store = FakeStore(std::cell::RefCell::new(None));
+        set_api_key(&store, "sk-beispiel-123\n").expect("gueltiger Schluessel");
+        assert_eq!(store.0.borrow().as_deref(), Some("sk-beispiel-123"));
+    }
 }
