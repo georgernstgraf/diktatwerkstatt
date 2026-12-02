@@ -12,5 +12,8 @@ repository = "https://github.com/georgernstgraf/diktatwerkstatt"
 [workspace.dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
 tempfile = "3"
+ureq = { version = "3", default-features = false, features = ["rustls", "multipart", "json"] }

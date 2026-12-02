@@ -1,5 +1,33 @@
 # Persistenz-Log
 
+## 2026-12-02 — STT- und LLM-Client im Kern (#6)
+
+* **Erledigt**: die OpenAI-kompatiblen Clients stehen in `crates/core` —
+  `stt.rs` (`POST /audio/transcriptions`, `verbose_json`, Text aus `words[]`,
+  Retry-Leiter 3/1 s/2 s nur bei Netz/5xx/429, 400-Fallbacks: erst `prompt`
+  samt Abschaltung für die Sitzung, dann `timestamp_granularities`),
+  `transcribe_fragment` mit Naht-Verdrahtung (nur bei konditionierter Naht:
+  `upload`-Pre-roll aus dem Speicher, `prompt` ≤ 96 Zeichen, danach
+  `trim_echo` ≤ 8 Token) und exponentiellem Backoff bis Erfolg, Obergrenze
+  als typisierter Fehler, `.wav` bleibt liegen; `llm.rs` (`POST
+  /chat/completions`, **ein** Aufruf über das ganze Transkript,
+  `finish_reason=length` und `context_length_exceeded` als typisierte
+  Fehler, nie kürzen); `providers.rs` (Presets als Daten); `secrets.rs`
+  (`SecretStore`-Trait, Implementierung gehört der Schale #14).
+  HTTP synchron über `ureq` (rustls, multipart, json), Timeouts 30 s STT /
+  120 s LLM, Backoffs per Konfiguration abschaltbar.
+* **Abnahme**: alle automatisierbaren Kriterien grün — 31 Tests in
+  `crates/core/tests/stt_llm.rs` gegen einen lokalen Mock auf 127.0.0.1
+  (kein echtes Netz): 400-mit-Prompt, 429, Timeout, leerer/fehlender
+  `words[]`, überschrittene Modellkapazität (~20 000 Token ⇒ typisierter
+  Fehler, ein Aufruf), fehlender Schlüssel ohne Panic, `/models`,
+  Naht-Verdrahtung, Fragment-Obergrenze. Gegenproben: Prompt-Fallback
+  entfernt ⇒ ein Test rot; `trim_echo` entfernt ⇒ ein Test rot;
+  `words[]`-Rekonstruktion durch das `text`-Feld ersetzt ⇒ ein Test rot
+  (sieben Mitzeuginnen). Der echte Cloud-Test (Whisper-Server und
+  Cloud-Endpunkt) bleibt dem End-to-End-Nutzertest vorbehalten.
+* **Update**: [STATE.md](STATE.md), `AGENTS.md` (Status und Testzahlen).
+
 ## 2026-11-26 — Windows-Spike abgeschlossen (#1)
 
 * **Erledigt**: der letzte offene Punkt von #1 ist belegt — der Linux-Build des

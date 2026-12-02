@@ -1,8 +1,11 @@
 //! Domäne der Diktatwerkstatt: Diktate, Prompts, Arbeitsverzeichnis und FIFO.
 //!
 //! Der Kern kennt **keine** Plattform: kein `cfg(target_os)`, kein
-//! `enum Platform`, kein Netz, keine Zwischenablage, kein Fenster. Er ist mit
-//! `cargo test` prüfbar, ohne dass die App läuft und ohne Hardware.
+//! `enum Platform`, keine Zwischenablage, kein Fenster. Er spricht zwar
+//! HTTPS ([`SttClient`], [`LlmClient`]), aber ohne jede
+//! Plattformabhängigkeit — synchron, über rustls — und ist mit `cargo test`
+//! gegen einen lokalen Mock prüfbar: ohne laufende App, ohne Hardware,
+//! ohne echtes Netz.
 //!
 //! Vier Bausteine teilen sich die Arbeit:
 //!
@@ -13,6 +16,10 @@
 //!   `NNN.wav` (offen) oder `NNN.txt` (erledigt).
 //! - [`evaluate`] — das Stillemaß `Q` und die Schnittentscheidung; [`condition`]
 //!   der Weg zum STT-Endpunkt, [`wav_bytes`] die Datei eines Fragments.
+//! - [`SttClient`] — der OpenAI-kompatible Transkriptionsdienst: Text aus
+//!   `words[]`, Naht-Verdrahtung (Pre-roll, Prompt, Echo-Trim), Retry-Leiter
+//!   und exponentieller Fragment-Backoff. [`LlmClient`] die Politur: ein
+//!   Aufruf über das ganze Transkript, nie kürzen.
 //! - [`deliver`] — constrained Markdown → [`Delivery`]: das semantische
 //!   HTML-Fragment und der reine Text für die Zwischenablage. Ohne
 //!   `CF_HTML`-Umschlag — den baut der Windows-Schreiber.
@@ -45,7 +52,11 @@ mod audio;
 mod delivery;
 mod error;
 mod fragments;
+mod llm;
+mod providers;
+mod secrets;
 mod store;
+mod stt;
 
 pub use audio::{
     Axis, Committed, Config, Cut, DEFAULT_SEARCH_PERCENT, ECHO_MAX_TOKENS, FRAME_MS, PRE_ROLL_MS,
@@ -55,4 +66,11 @@ pub use audio::{
 pub use delivery::{Construct, Delivery, DeliveryError, deliver};
 pub use error::{Error, Result};
 pub use fragments::{MAX_FRAGMENT, WorkingDir};
+pub use llm::{LLM_ATTEMPTS, LLM_BACKOFF, LLM_TIMEOUT, LlmClient, LlmConfig};
+pub use providers::{LLM_PRESETS, LlmPreset, STT_PRESETS, SttPreset};
+pub use secrets::SecretStore;
 pub use store::{Diktat, DiktatId, Prompt, PromptId, PromptKind, Resume, Store, View};
+pub use stt::{
+    FRAGMENT_ATTEMPTS, FRAGMENT_BACKOFF, FRAGMENT_BACKOFF_CAP, FragmentContext, STT_ATTEMPTS,
+    STT_BACKOFF, STT_SAMPLE_RATE, STT_TIMEOUT, SttClient, SttConfig, SttResponse, WordTiming,
+};

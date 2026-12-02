@@ -63,9 +63,17 @@ und Fragmentierung, 73 portierte Tests aus `polished-recognition` und
 `aitranscribe`. Seit #10 steht der Konverter: `deliver(markdown)` liefert das
 semantische HTML-Fragment und den reinen Text, geordnete Listen als Text mit
 ihren Ziffern, jedes andere Konstrukt als typisierter Fehler — der
-`CF_HTML`-Umschlag bleibt Sache des Windows-Schreibers. Produktcode entsteht
-**nur hardwarefrei** — Domäne (#4), DSP-Port (#5) und Konverter (#10, alle
-erledigt) —, solange die Spikes die Plattformbausteine nicht belegt haben;
+`CF_HTML`-Umschlag bleibt Sache des Windows-Schreibers. Seit #6 (2026-12-02)
+stehen die OpenAI-kompatiblen Clients im Kern: `stt.rs` (Transkription aus
+`words[]`, Naht-Verdrahtung Pre-roll/Prompt/Echo-Trim, Retry-Leiter und
+exponentieller Fragment-Backoff), `llm.rs` (Politur als ein Aufruf, nie
+kürzen), `providers.rs` (Presets als Daten) und `secrets.rs` — synchron über
+`ureq`/rustls, alle Tests gegen einen lokalen Mock auf 127.0.0.1, ohne
+echtes Netz. Der echte Cloud-Test läuft später im End-to-End-Nutzertest.
+Produktcode entsteht
+**nur hardwarefrei** — Domäne (#4), DSP-Port (#5), Konverter (#10) und
+STT-/LLM-Client (#6, alle erledigt) —, solange die Spikes die
+Plattformbausteine nicht belegt haben;
 Reihenfolge: Provisioning (#19, erledigt), Linux-Spike (#12), macOS-Spike (#13),
 Windows-Spike (#1).
 Das Grill-Ergebnis steht als Kommentar an Epic #3 und ist in `CONTEXT.md`,
@@ -109,13 +117,17 @@ cargo test
 Nur grün wird committet. Keine Ausnahmen.
 
 Seit #4 existiert das Crate: die drei Befehle laufen im Workspace-Wurzelverzeichnis
-und decken den Kern ab (seit #10: 110 Tests und ein Doctest — 15 Invarianten, 26
-DSP, 28 Naht, 19 Fragmentierung, 22 Lieferung). Ein Test zählt nur, wenn er die
-zugehörige Aussage wirklich bricht — der Nachweis steht in den Commits zu #4
+und decken den Kern ab (seit #6: 141 Tests und ein Doctest — 15 Invarianten, 26
+DSP, 28 Naht, 19 Fragmentierung, 22 Lieferung, 31 STT/LLM gegen den lokalen
+Mock). Ein Test zählt nur, wenn er die zugehörige Aussage wirklich bricht — der
+Nachweis steht in den Commits zu #4
 (drei Invarianten einzeln entfernt, drei Tests rot), zu #5 (Suchfenster ignoriert
-⇒ vier Tests rot; Q-Gate auf „immer" ⇒ drei Tests rot) und zu #10 (geordnete
+⇒ vier Tests rot; Q-Gate auf „immer" ⇒ drei Tests rot), zu #10 (geordnete
 Liste als `<ol>` ⇒ zwei Tests rot; kursiv durchgereicht ⇒ einer; kein
-`&`-Escaping ⇒ einer).
+`&`-Escaping ⇒ einer) und zu #6 (Prompt-Fallback entfernt ⇒ einer rot;
+`trim_echo` aus der Naht-Verdrahtung entfernt ⇒ einer rot;
+`words[]`-Rekonstruktion durch das `text`-Feld ersetzt ⇒ einer rot, sieben
+Mitzeuginnen rot).
 
 Die Konsistenzprüfung der Dokumente bleibt daneben bestehen: `CONTEXT.md` ist die
 Quelle der Begriffe, `DOMAIN.md` die Quelle der Invarianten, `DECISIONS.md` darf
